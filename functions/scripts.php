@@ -35,6 +35,7 @@ function extensions_plugin_scripts() {
 
     wp_enqueue_script("extensions-popup",                   DJS_EXTENSIONS_PLUGIN_ASSETS_PATH_URI . "js/popup.js", ["jquery"], extensions_asset_ver("js/popup.js"));
     wp_enqueue_script("cookie",                             DJS_EXTENSIONS_PLUGIN_ASSETS_PATH_URI . "js/cookie.js", [], extensions_asset_ver("js/cookie.js"));
+    wp_add_inline_script("cookie", "var djsConsentCookieDays = " . min(365, absint($current_setup->get("consent_cookie_days"))) . ";", "before");
 
     if (!(defined("WP_ADMIN") && WP_ADMIN) && $current_setup->get("extensions_enabled")) {
         //TODO: Add Code
