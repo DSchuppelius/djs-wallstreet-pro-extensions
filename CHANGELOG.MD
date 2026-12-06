@@ -1,5 +1,14 @@
 ### Versionhistory
 
+#### Version 1.2.0:
+    1. Third-party scripts written directly into the content or a widget (HTML block) are left
+       out without consent to scripts - they bypass WordPress' script handling and were loaded
+       anyway. The PayPal donate button (Donate SDK) is replaced by a plain link to the same
+       donation page, which loads nothing from PayPal
+    2. Avatars: without consent to external content a placeholder image of the plugin instead
+       of Gravatar (the request alone transfers the IP address and a hash of the commenter's
+       e-mail address). Exception: filter djs_avatar_consent
+
 #### Version 1.1.1:
     1. Third-party scripts without consent: a second block at output time. The existing block only
        saw scripts registered early; what is added later (Jetpack statistics in the footer, the

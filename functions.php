@@ -27,6 +27,7 @@ if (defined('DJS_CORE_PLUGIN_CLASSES_PATH') && file_exists(DJS_CORE_PLUGIN_CLASS
 
     require_once DJS_EXTENSIONS_PLUGIN_FUNCTIONS_PATH . "basic/iframe.php";
     require_once DJS_EXTENSIONS_PLUGIN_FUNCTIONS_PATH . "basic/jscript.php";
+    require_once DJS_EXTENSIONS_PLUGIN_FUNCTIONS_PATH . "basic/content.php";
     require_once DJS_EXTENSIONS_PLUGIN_FUNCTIONS_PATH . "basic/page-cache.php";
 
     require_once(DJS_EXTENSIONS_PLUGIN_FUNCTIONS_PATH . "customizer/plugin_customizer.php");
