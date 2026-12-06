@@ -44,8 +44,9 @@ if ($current_setup->get("scriptconsent_enabled")) {
             $html
         ) ?? $html;
 
-        // Alle uebrigen Skripte von fremden Hosts. An der Stelle des ersten steht ein Hinweis mit
-        // Knopf - sonst bliebe z. B. eine Karte ohne jede Erklaerung leer.
+        // Alle uebrigen Skripte von fremden Hosts. Vor dem Inhalt steht dann ein Hinweis mit
+        // Knopf - sonst bliebe z. B. eine Karte ohne jede Erklaerung leer. Er steht am Anfang und
+        // nicht an der Stelle des Skripts: Das folgt oft erst auf eine hohe, leere Flaeche.
         $hosts = [];
         $out = preg_replace_callback(
             '~<script\b[^>]*\bsrc=(["\'])([^"\']+)\1[^>]*>\s*</script>~is',
@@ -55,18 +56,15 @@ if ($current_setup->get("scriptconsent_enabled")) {
                     return $m[0];
                 }
                 $host = (string) parse_url(strpos($src, "//") === 0 ? "https:" . $src : $src, PHP_URL_HOST);
-                $first = empty($hosts);
-                if ($host !== "") {
-                    $hosts[$host] = true;
-                }
-                return $first ? "<!--djs-script-notice-->" : "";
+                $hosts[$host !== "" ? $host : $src] = true;
+                return "";
             },
             $html
         );
         if ($out === null) {
             return $html;
         }
-        if (strpos($out, "<!--djs-script-notice-->") !== false) {
+        if ($hosts) {
             $notice = '<div class="cookies djs-script-notice"><h3>' . esc_html__("Third-party scripts", DJS_EXTENSIONS_PLUGIN) . '</h3><div class="inner cookies">'
                 . '<p class="cookies">' . esc_html(sprintf(
                     /* translators: %s: Liste der Hostnamen */
@@ -75,7 +73,7 @@ if ($current_setup->get("scriptconsent_enabled")) {
                 )) . '</p>'
                 . '<form class="cookies center"><button class="btn" type="button" onclick="allowScriptConsent();">'
                 . esc_html__("Allow scripts", DJS_EXTENSIONS_PLUGIN) . '</button></form></div></div>';
-            $out = str_replace("<!--djs-script-notice-->", apply_filters("djs_script_notice", $notice, array_keys($hosts)), $out);
+            $out = apply_filters("djs_script_notice", $notice, array_keys($hosts)) . $out;
         }
         return $out;
     }

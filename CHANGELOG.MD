@@ -1,5 +1,10 @@
 ### Versionhistory
 
+#### Version 1.2.2:
+    1. The notice for left-out third-party scripts stands before the content instead of at the
+       position of the script - there it often followed a tall empty area (a map) and was not
+       seen, least of all on a phone
+
 #### Version 1.2.1:
     1. Where third-party scripts are left out of the content without consent, a notice with a
        button now takes their place ("This content needs scripts from ..."). Before, a map or
