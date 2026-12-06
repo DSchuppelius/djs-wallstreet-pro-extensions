@@ -1,5 +1,14 @@
 ### Versionhistory
 
+#### Version 1.1.1:
+    1. Third-party scripts without consent: a second block at output time. The existing block only
+       saw scripts registered early; what is added later (Jetpack statistics in the footer, the
+       Google tag of Site Kit) was loaded anyway. Such a script is now left out together with its
+       inline additions until consent is given. Exceptions: filter djs_scriptconsent_allow
+    2. Jetpack Site Accelerator: without consent, WordPress' own scripts and style sheets come
+       from this website again instead of c0.wp.com
+    3. An address starting with "//" (other host, same protocol) no longer counts as local
+
 #### Version 1.1.0:
     1. Works together with the page cache of WP-Optimize (functions/basic/page-cache.php). The
        plugin delivers the same address differently depending on the consent cookies
