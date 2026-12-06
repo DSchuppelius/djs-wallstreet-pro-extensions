@@ -289,3 +289,11 @@ msgstr ""
 #: functions/basic/content.php
 msgid "Donate with PayPal"
 msgstr ""
+
+#: functions/basic/content.php
+msgid "This content needs scripts from %s. They are only loaded once you allow it."
+msgstr ""
+
+#: functions/basic/content.php
+msgid "Allow scripts"
+msgstr ""

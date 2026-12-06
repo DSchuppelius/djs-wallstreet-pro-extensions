@@ -421,3 +421,11 @@ msgstr "Wie lange eine Entscheidung in den Einwilligungsdialogen gespeichert ble
 #: functions/basic/content.php
 msgid "Donate with PayPal"
 msgstr "Mit PayPal spenden"
+
+#: functions/basic/content.php
+msgid "This content needs scripts from %s. They are only loaded once you allow it."
+msgstr "Dieser Inhalt braucht Skripte von %s. Sie werden erst geladen, wenn du es erlaubst."
+
+#: functions/basic/content.php
+msgid "Allow scripts"
+msgstr "Skripte erlauben"

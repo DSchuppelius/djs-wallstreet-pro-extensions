@@ -1,5 +1,13 @@
 ### Versionhistory
 
+#### Version 1.2.1:
+    1. Where third-party scripts are left out of the content without consent, a notice with a
+       button now takes their place ("This content needs scripts from ..."). Before, a map or
+       another embedded application simply stayed empty. Filter: djs_script_notice
+    2. Content without an <iframe> is no longer passed through DOMDocument: every page carried
+       a stray <!DOCTYPE><html><body> in the middle of its content. With an <iframe> only the
+       content of <body> is returned
+
 #### Version 1.2.0:
     1. Third-party scripts written directly into the content or a widget (HTML block) are left
        out without consent to scripts - they bypass WordPress' script handling and were loaded
