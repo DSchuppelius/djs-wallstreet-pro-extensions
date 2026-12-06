@@ -44,18 +44,40 @@ if ($current_setup->get("scriptconsent_enabled")) {
             $html
         ) ?? $html;
 
-        // Alle uebrigen Skripte von fremden Hosts
-        return preg_replace_callback(
+        // Alle uebrigen Skripte von fremden Hosts. An der Stelle des ersten steht ein Hinweis mit
+        // Knopf - sonst bliebe z. B. eine Karte ohne jede Erklaerung leer.
+        $hosts = [];
+        $out = preg_replace_callback(
             '~<script\b[^>]*\bsrc=(["\'])([^"\']+)\1[^>]*>\s*</script>~is',
-            static function ($m) {
+            static function ($m) use (&$hosts) {
                 $src = html_entity_decode($m[2], ENT_QUOTES);
                 if (!djs_script_is_foreign($src) || apply_filters("djs_scriptconsent_allow", false, "", $src)) {
                     return $m[0];
                 }
-                return "";
+                $host = (string) parse_url(strpos($src, "//") === 0 ? "https:" . $src : $src, PHP_URL_HOST);
+                $first = empty($hosts);
+                if ($host !== "") {
+                    $hosts[$host] = true;
+                }
+                return $first ? "<!--djs-script-notice-->" : "";
             },
             $html
-        ) ?? $html;
+        );
+        if ($out === null) {
+            return $html;
+        }
+        if (strpos($out, "<!--djs-script-notice-->") !== false) {
+            $notice = '<div class="cookies djs-script-notice"><h3>' . esc_html__("Third-party scripts", DJS_EXTENSIONS_PLUGIN) . '</h3><div class="inner cookies">'
+                . '<p class="cookies">' . esc_html(sprintf(
+                    /* translators: %s: Liste der Hostnamen */
+                    __("This content needs scripts from %s. They are only loaded once you allow it.", DJS_EXTENSIONS_PLUGIN),
+                    implode(", ", array_keys($hosts))
+                )) . '</p>'
+                . '<form class="cookies center"><button class="btn" type="button" onclick="allowScriptConsent();">'
+                . esc_html__("Allow scripts", DJS_EXTENSIONS_PLUGIN) . '</button></form></div></div>';
+            $out = str_replace("<!--djs-script-notice-->", apply_filters("djs_script_notice", $notice, array_keys($hosts)), $out);
+        }
+        return $out;
     }
     add_filter("the_content", "djs_strip_foreign_scripts", 16);
     add_filter("widget_block_content", "djs_strip_foreign_scripts", 16);

@@ -18,7 +18,9 @@ function iframe_cookie_lazy_load($content) {
     $current_setup = Extensions_Plugin_Setup::instance();
     $actual_link = get_the_currentURL();
 
-    if (empty($content) || !$current_setup->get("cookieconsent_enabled")) {
+    // Ohne <iframe> bleibt der Inhalt unberuehrt: der Umweg ueber DOMDocument wuerde ihn nur
+    // umschreiben und in <!DOCTYPE><html><body> einpacken
+    if (empty($content) || !$current_setup->get("cookieconsent_enabled") || stripos($content, "<iframe") === false) {
         return $content;
     } else {
         libxml_use_internal_errors(true);
@@ -65,7 +67,12 @@ function iframe_cookie_lazy_load($content) {
                 $iframe->setAttribute("class", $iframeClass . " lazy notShow");
             }
         }
-        return $post->saveHTML();
+        // saveHTML() liefert ein ganzes Dokument - in die Seite gehoert nur der Inhalt von <body>
+        $html = $post->saveHTML();
+        if (preg_match('~<body[^>]*>(.*)</body>~is', $html, $m)) {
+            $html = $m[1];
+        }
+        return $html;
     }
 }
 add_filter("the_content", "iframe_cookie_lazy_load", 15);
