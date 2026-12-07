@@ -1,5 +1,11 @@
 ### Versionhistory
 
+#### Version 1.7.0:
+    1. 3sat videos can be embedded: [3sat url="https://www.3sat.de/.../folge-100.html"] with the
+       same options as [zdf] (media_id, start, caption). A 3sat programme address alone on a
+       line becomes the player as well. Same player as ZDF, same frame
+    2. The check for videos that no longer exist covers 3sat (www.3sat.de/<id>.html answers 404)
+
 #### Version 1.6.0:
     1. ZDF player fills its frame: the player has its own header and footer bar, so in a 16:9
        frame the picture stood smaller between dark borders (on a phone 131 instead of 182

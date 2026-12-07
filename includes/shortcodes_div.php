@@ -122,11 +122,14 @@ function zdf_media_seconds($value) {
     return $seconds;
 }
 
-function zdf_media_html($id, $caption = "", $start = 0) {
-    $src = "https://ngp.zdf.de/miniplayer/embed/?mediaID=" . $id . ($start > 0 ? "&startTime=" . (int) $start : "");
-    return '<figure class="wp-block-embed is-type-video is-provider-zdf wp-block-embed-zdf wp-embed-aspect-16-9 wp-has-aspect-ratio">
+// $site: "zdf" oder "3sat" - 3sat nutzt denselben Player unter eigener Adresse
+function zdf_media_html($id, $caption = "", $start = 0, $site = "zdf") {
+    $base = $site === "3sat" ? "https://ngp.3sat.de/miniplayer/embed/3sat/" : "https://ngp.zdf.de/miniplayer/embed/";
+    $name = $site === "3sat" ? "dreisat" : "zdf";
+    $src  = $base . "?mediaID=" . $id . ($start > 0 ? "&startTime=" . (int) $start : "");
+    return '<figure class="wp-block-embed is-type-video is-provider-' . $name . ' wp-block-embed-' . $name . ' wp-embed-aspect-16-9 wp-has-aspect-ratio">
                 <div class="wp-block-embed__wrapper">
-                    <span class="embed-zdf" style="text-align:center; display: block;">
+                    <span class="embed-' . $name . '" style="text-align:center; display: block;">
                         <iframe loading="lazy" class="zdf-player" width="600" height="338" src="' . esc_url($src) . '" allowfullscreen="true" style="border:0;" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"></iframe>
                     </span>
                 </div>
@@ -136,7 +139,7 @@ function zdf_media_html($id, $caption = "", $start = 0) {
 
 // [zdf url="https://www.zdf.de/video/.../folge-100"]Bildunterschrift[/zdf], [zdf media_id="folge-100"]
 // oder [zdf src="https://ngp.zdf.de/miniplayer/embed/?mediaID=folge-100"]; start="12:30" beginnt dort
-function zdf_media($atts, $content = null) {
+function zdf_media($atts, $content = null, $tag = "zdf") {
     $atts = shortcode_atts([
         "media_id" => "",
         "src"      => "",
@@ -153,17 +156,25 @@ function zdf_media($atts, $content = null) {
     if ($id === null) {
         return "<div>no content</div>";
     }
-    return zdf_media_html($id, do_shortcode((string) $content), zdf_media_seconds($atts["start"]));
+    return zdf_media_html($id, do_shortcode((string) $content), zdf_media_seconds($atts["start"]), $tag === "3sat" ? "3sat" : "zdf");
 }
 add_shortcode("zdf", "zdf_media");
+// [3sat url="https://www.3sat.de/kabarett/happy-hour/folge-102.html"] - Angaben wie bei [zdf]
+add_shortcode("3sat", "zdf_media");
 
 // Eine Video-Adresse der ZDF-Mediathek allein in einer Zeile wird zum Player
 function zdf_media_embed_handler($matches, $attr, $url, $rawattr) {
     $id = zdf_media_parse($url);
     return $id === null ? esc_url($url) : zdf_media_html($id);
 }
+function dreisat_media_embed_handler($matches, $attr, $url, $rawattr) {
+    $id = zdf_media_parse($url);
+    return $id === null ? esc_url($url) : zdf_media_html($id, "", 0, "3sat");
+}
 add_action("init", static function () {
     wp_embed_register_handler("djs-zdf", '~^https?://(?:www\.)?zdf\.de/(?:video|play)/[^\s]+$~i', "zdf_media_embed_handler");
+    // 3sat: Sendungsseiten enden auf -100.html (Ziffern variieren)
+    wp_embed_register_handler("djs-3sat", '~^https?://(?:www\.)?3sat\.de/[^\s?#]+-\d{3}\.html(?:[?#][^\s]*)?$~i', "dreisat_media_embed_handler");
 });
 
 /**

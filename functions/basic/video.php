@@ -16,6 +16,7 @@
 //
 // Geprueft wird vom Server aus, ohne Daten der Besucher und ohne Zugangsschluessel:
 //   ZDF      https://www.zdf.de/<Video-ID>  - 404 heisst: gibt es nicht mehr
+//   3sat     https://www.3sat.de/<Video-ID>.html  - 404 heisst: gibt es nicht mehr
 //   ARTE     https://www.arte.tv/<Sprache>/videos/<Kennung>/  - 404 heisst: gibt es nicht mehr
 //   ARD      https://www.ardmediathek.de/embed/<Kennung>  - 404 heisst: gibt es nicht mehr,
 //            423: die ARD sperrt die Einbettung dieser Sendung ("locked" - Verweis statt Player)
@@ -33,6 +34,9 @@ function djs_video_source($src) {
 
     if (preg_match('~^(?:https?:)?//ngp\.zdf\.de/miniplayer/embed/?\?(?:[^#]*&)?mediaID=([A-Za-z0-9_-]{3,200})(?:[&#]|$)~i', $src, $m)) {
         return ["provider" => "zdf", "name" => "ZDF", "id" => $m[1]];
+    }
+    if (preg_match('~^(?:https?:)?//ngp\.3sat\.de/miniplayer/embed/3sat/?\?(?:[^#]*&)?mediaID=([A-Za-z0-9_-]{3,200})(?:[&#]|$)~i', $src, $m)) {
+        return ["provider" => "3sat", "name" => "3sat", "id" => $m[1]];
     }
     if (preg_match('~^(?:https?:)?//(?:www\.)?youtube(?:-nocookie)?\.com/embed/([A-Za-z0-9_-]{6,20})(?:[?&#/]|$)~i', $src, $m)) {
         // "videoseries" ist eine Wiedergabeliste, kein einzelnes Video
@@ -62,6 +66,14 @@ function djs_video_http_status($url) {
 function djs_video_remote_state($provider, $id) {
     if ($provider === "zdf") {
         $status = djs_video_http_status("https://www.zdf.de/" . rawurlencode($id));
+        if ($status === 404 || $status === 410) {
+            return "gone";
+        }
+        return ($status >= 200 && $status < 400) ? "ok" : "unknown";
+    }
+
+    if ($provider === "3sat") {
+        $status = djs_video_http_status("https://www.3sat.de/" . rawurlencode($id) . ".html");
         if ($status === 404 || $status === 410) {
             return "gone";
         }
