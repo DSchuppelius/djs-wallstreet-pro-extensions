@@ -121,6 +121,60 @@ function zdf_media($atts, $content = null) {
 }
 add_shortcode("zdf", "zdf_media");
 
+/**
+ * ARTE-Video: Sprache und Kennung aus einer Adresse der Mediathek
+ * (https://www.arte.tv/de/videos/120441-000-A/das-sklaverei-netzwerk/) oder aus einer Kennung allein.
+ * Liefert ["lang" => "de", "id" => "120441-000-A"] oder null.
+ */
+function arte_media_parse($value, $lang = "de") {
+    $value = trim((string) $value);
+    if (preg_match('~arte\.tv/(?:embeds/)?([a-z]{2})/(?:videos/)?(\d{6}-\d{3}-[A-Z])(?:[/?#]|$)~', $value, $m)) {
+        return ["lang" => $m[1], "id" => $m[2]];
+    }
+    if (preg_match('~^\d{6}-\d{3}-[A-Z]$~', $value)) {
+        return ["lang" => preg_match('~^[a-z]{2}$~', (string) $lang) ? $lang : "de", "id" => $value];
+    }
+    return null;
+}
+
+function arte_media_html(array $video, $caption = "") {
+    $src = "https://www.arte.tv/embeds/" . $video["lang"] . "/" . $video["id"] . "?autoplay=false";
+    return '<figure class="wp-block-embed is-type-video is-provider-arte wp-block-embed-arte wp-embed-aspect-16-9 wp-has-aspect-ratio">
+                <div class="wp-block-embed__wrapper">
+                    <span class="embed-arte" style="text-align:center; display: block;">
+                        <iframe loading="lazy" class="arte-player" width="600" height="338" src="' . esc_url($src) . '" allowfullscreen="true" style="border:0;" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"></iframe>
+                    </span>
+                </div>
+                <figcaption>' . $caption . '</figcaption>
+            </figure>';
+}
+
+// [arte url="https://www.arte.tv/de/videos/120441-000-A/das-sklaverei-netzwerk/"]Bildunterschrift[/arte]
+// oder [arte media_id="120441-000-A" lang="de"]
+function arte_media($atts, $content = null) {
+    $atts = shortcode_atts([
+        "media_id" => "",
+        "url"      => "",
+        "lang"     => "de",
+    ], $atts);
+
+    $video = arte_media_parse($atts["url"] !== "" ? $atts["url"] : $atts["media_id"], $atts["lang"]);
+    if ($video === null) {
+        return "<div>no content</div>";
+    }
+    return arte_media_html($video, do_shortcode((string) $content));
+}
+add_shortcode("arte", "arte_media");
+
+// Eine ARTE-Adresse allein in einer Zeile (oder im Einbetten-Block) wird wie bei YouTube zum Player
+function arte_media_embed_handler($matches, $attr, $url, $rawattr) {
+    $video = arte_media_parse($url);
+    return $video === null ? esc_url($url) : arte_media_html($video);
+}
+add_action("init", static function () {
+    wp_embed_register_handler("djs-arte", '~^https?://(?:www\.)?arte\.tv/[a-z]{2}/videos/\d{6}-\d{3}-[A-Z](?:/[^\s]*)?$~i', "arte_media_embed_handler");
+});
+
 function iframe_media($atts, $content = null) {
     $result = "<div>no content</div>";
     extract(shortcode_atts([
