@@ -1,5 +1,15 @@
 ### Versionhistory
 
+#### Version 1.3.0:
+    1. Embedded videos that no longer exist at the provider: instead of the player (which only
+       shows the provider's error message, after asking for consent first) a notice "Video no
+       longer available" takes its place. Checked from the server, without visitor data and
+       without an access key - ZDF: www.zdf.de/<video id> answers 404; YouTube: the oEmbed query
+       answers 401/403/404 and the preview image is gone as well. Any other answer counts as
+       available. The result is cached network-wide (available one week, gone 30 days, unclear
+       six hours); at most two videos are queried per page view.
+       Filters: djs_video_check_enabled, djs_video_check_budget, djs_video_gone_notice
+
 #### Version 1.2.2:
     1. The notice for left-out third-party scripts stands before the content instead of at the
        position of the script - there it often followed a tall empty area (a map) and was not
