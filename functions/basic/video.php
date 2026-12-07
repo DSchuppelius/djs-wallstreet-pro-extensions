@@ -17,6 +17,8 @@
 // Geprueft wird vom Server aus, ohne Daten der Besucher und ohne Zugangsschluessel:
 //   ZDF      https://www.zdf.de/<Video-ID>  - 404 heisst: gibt es nicht mehr
 //   ARTE     https://www.arte.tv/<Sprache>/videos/<Kennung>/  - 404 heisst: gibt es nicht mehr
+//   ARD      https://www.ardmediathek.de/embed/<Kennung>  - 404 heisst: gibt es nicht mehr,
+//            423: die ARD sperrt die Einbettung dieser Sendung ("locked" - Verweis statt Player)
 //   YouTube  oEmbed-Abfrage 401/403/404 UND kein Vorschaubild mehr
 // Jede andere Antwort (auch ein Netzfehler) gilt als "vorhanden" - lieber ein leerer Player als ein
 // laufendes Video, das faelschlich als geloescht gilt.
@@ -39,6 +41,9 @@ function djs_video_source($src) {
     if (preg_match('~^(?:https?:)?//(?:www\.)?arte\.tv/embeds/([a-z]{2})/(\d{6}-\d{3}-[A-Z])(?:[?&#/]|$)~', $src, $m)) {
         return ["provider" => "arte", "name" => "ARTE", "id" => $m[1] . "/" . $m[2]];
     }
+    if (preg_match('~^(?:https?:)?//(?:www\.)?ardmediathek\.de/embed/([A-Za-z0-9_-]{20,400})(?:[?&#/]|$)~', $src, $m)) {
+        return ["provider" => "ard", "name" => "ARD", "id" => $m[1], "link" => "https://www.ardmediathek.de/video/" . $m[1]];
+    }
     return null;
 }
 
@@ -53,7 +58,7 @@ function djs_video_http_status($url) {
     return is_wp_error($response) ? 0 : (int) wp_remote_retrieve_response_code($response);
 }
 
-/** Fragt beim Anbieter nach: "gone", "ok" oder "unknown". */
+/** Fragt beim Anbieter nach: "gone", "locked" (nicht einbettbar), "ok" oder "unknown". */
 function djs_video_remote_state($provider, $id) {
     if ($provider === "zdf") {
         $status = djs_video_http_status("https://www.zdf.de/" . rawurlencode($id));
@@ -75,6 +80,17 @@ function djs_video_remote_state($provider, $id) {
         return ($status >= 200 && $status < 400) ? "ok" : "unknown";
     }
 
+    if ($provider === "ard") {
+        $status = djs_video_http_status("https://www.ardmediathek.de/embed/" . rawurlencode($id));
+        if ($status === 404 || $status === 410) {
+            return "gone";
+        }
+        if ($status === 423) {
+            return "locked";
+        }
+        return ($status >= 200 && $status < 400) ? "ok" : "unknown";
+    }
+
     if ($provider === "youtube") {
         $watch  = "https://www.youtube.com/watch?v=" . $id;
         $status = djs_video_http_status("https://www.youtube.com/oembed?format=json&url=" . rawurlencode($watch));
@@ -91,31 +107,62 @@ function djs_video_remote_state($provider, $id) {
     return "unknown";
 }
 
-/** true, wenn das Video beim Anbieter nicht mehr abrufbar ist (aus dem Zwischenspeicher oder frisch geprueft). */
-function djs_video_is_gone($provider, $id) {
+/** Zustand des Videos beim Anbieter: "ok", "gone" oder "locked" (aus dem Zwischenspeicher oder frisch geprueft). */
+function djs_video_state($provider, $id) {
     static $checked = 0;
 
     $key    = "djs_vid_" . md5($provider . ":" . $id);
     $cached = get_site_transient($key);
-    if ($cached === "gone" || $cached === "ok") {
-        return $cached === "gone";
+    if (in_array($cached, ["gone", "locked", "ok"], true)) {
+        return $cached;
     }
 
     if ($checked >= (int) apply_filters("djs_video_check_budget", 2)) {
-        return false;
+        return "ok";
     }
     $checked++;
 
     $state = djs_video_remote_state($provider, $id);
     if ($state === "gone") {
         set_site_transient($key, "gone", 30 * DAY_IN_SECONDS);
-    } elseif ($state === "ok") {
-        // gestreut, damit nicht alle Videos am selben Tag neu geprueft werden
-        set_site_transient($key, "ok", WEEK_IN_SECONDS + wp_rand(0, DAY_IN_SECONDS));
-    } else {
+    } elseif ($state === "unknown") {
         set_site_transient($key, "ok", 6 * HOUR_IN_SECONDS);
+        $state = "ok";
+    } else {
+        // gestreut, damit nicht alle Videos am selben Tag neu geprueft werden
+        set_site_transient($key, $state, WEEK_IN_SECONDS + wp_rand(0, DAY_IN_SECONDS));
     }
-    return $state === "gone";
+    return $state;
+}
+
+/** true, wenn das Video beim Anbieter nicht mehr abrufbar ist. */
+function djs_video_is_gone($provider, $id) {
+    return djs_video_state($provider, $id) === "gone";
+}
+
+/** Verweis anstelle eines Players, den der Anbieter fuer diese Sendung nicht ausliefert. */
+function djs_video_locked_html(array $video, $src) {
+    $html = '<div class="djs-video-gone djs-video-gone--locked" role="note"><span class="djs-video-gone__icon" aria-hidden="true"></span>'
+        . '<p class="djs-video-gone__title">' . esc_html(sprintf(
+            /* translators: %s: Name des Anbieters, z. B. ARD */
+            __("Video only available at %s", DJS_EXTENSIONS_PLUGIN),
+            $video["name"]
+        )) . "</p>"
+        . '<p class="djs-video-gone__text">' . esc_html(sprintf(
+            /* translators: %s: Name des Anbieters, z. B. ARD */
+            __("%s does not allow this video to be shown on other websites.", DJS_EXTENSIONS_PLUGIN),
+            $video["name"]
+        ));
+    if (!empty($video["link"])) {
+        $html .= ' <a href="' . esc_url($video["link"]) . '" target="_blank" rel="noopener noreferrer">' . esc_html(sprintf(
+            /* translators: %s: Name des Anbieters, z. B. ARD */
+            __("Watch at %s", DJS_EXTENSIONS_PLUGIN),
+            $video["name"]
+        )) . "</a>";
+    }
+    $html .= "</p></div>";
+    $html = mb_encode_numericentity($html, [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8");
+    return apply_filters("djs_video_locked_notice", $html, $video, $src);
 }
 
 /** Der Hinweis, der an die Stelle des Players tritt. */
@@ -144,10 +191,14 @@ function djs_video_gone_filter($content) {
             return $match[0];
         }
         $video = djs_video_source($src[2]);
-        if ($video === null || !djs_video_is_gone($video["provider"], $video["id"])) {
+        if ($video === null) {
             return $match[0];
         }
-        return djs_video_gone_html($video, $src[2]);
+        $state = djs_video_state($video["provider"], $video["id"]);
+        if ($state === "gone") {
+            return djs_video_gone_html($video, $src[2]);
+        }
+        return $state === "locked" ? djs_video_locked_html($video, $src[2]) : $match[0];
     }, $content);
 
     return $out === null ? $content : $out;
