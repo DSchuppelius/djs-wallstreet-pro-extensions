@@ -321,3 +321,65 @@ msgstr ""
 #, php-format
 msgid "Watch at %s"
 msgstr ""
+
+#: functions/basic/video-admin.php
+msgid "Preview images for videos"
+msgstr ""
+
+#: functions/basic/video-admin.php
+msgid "Shows the video's preview image above the consent notice and uses it for related posts. The server fetches the image once from the provider and keeps a copy in the uploads folder, so visitors load nothing from the provider. The images belong to the provider or the video's author - decide for yourself whether you may show copies of them."
+msgstr ""
+
+#: functions/basic/video-admin.php
+msgid "Check videos"
+msgstr ""
+
+#: functions/basic/video-admin.php
+#, php-format
+msgid "%d posts checked, continuing …"
+msgstr ""
+
+#: functions/basic/video-admin.php
+msgid "Continue"
+msgstr ""
+
+#: functions/basic/video-admin.php
+#, php-format
+msgid "Done: %d posts with videos checked."
+msgstr ""
+
+#: functions/basic/video-admin.php
+msgid "Posts whose embedded video no longer exists at the provider, or which the provider does not allow to be embedded. Visitors see a notice instead of the player there."
+msgstr ""
+
+#: functions/basic/video-admin.php
+msgid "Check all posts with videos now"
+msgstr ""
+
+#: functions/basic/video-admin.php
+msgid "No posts with unavailable videos are known."
+msgstr ""
+
+#: functions/basic/video-admin.php
+msgid "no longer available"
+msgstr ""
+
+#: functions/basic/video-admin.php
+msgid "embedding not allowed"
+msgstr ""
+
+#: functions/basic/video-admin.php
+msgid "Post"
+msgstr ""
+
+#: functions/basic/video-admin.php
+msgid "Date"
+msgstr ""
+
+#: functions/basic/video-admin.php
+msgid "Video"
+msgstr ""
+
+#: functions/basic/video-admin.php
+msgid "View"
+msgstr ""

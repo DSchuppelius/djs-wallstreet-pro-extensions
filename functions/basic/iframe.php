@@ -41,7 +41,10 @@ function iframe_cookie_lazy_load($content) {
                     continue;
                 }
 
-                $disclaimer  = '<hr style="width:50%;text-align:center;margin:20px auto"><div class="cookies"><h3>'. esc_html__("Third-party cookies", DJS_EXTENSIONS_PLUGIN).'</h3><div class="inner cookies">';
+                $disclaimer  = '<hr style="width:50%;text-align:center;margin:20px auto">';
+                // Vorschaubild des Videos (lokale Kopie, video-preview.php), wenn eingeschaltet
+                $disclaimer .= function_exists("djs_video_preview_html") ? mb_encode_numericentity(djs_video_preview_html($src, (string) $current_setup->get("cookie_link")), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") : "";
+                $disclaimer .= '<div class="cookies"><h3>'. esc_html__("Third-party cookies", DJS_EXTENSIONS_PLUGIN).'</h3><div class="inner cookies">';
                 $disclaimer .= '<p class="cookies justify"><b>'. esc_html__("Hint:", DJS_EXTENSIONS_PLUGIN).'</b> ' . mb_encode_numericentity($current_setup->get("cookie_before"), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . "</p>";
                 $disclaimer .= '<form class="cookies center" action="' . $actual_link . '"><button class="btn" onclick="allowCookieConsent();" type="button" title="' . mb_encode_numericentity(esc_attr($current_setup->get("cookie_link")), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '">' . mb_encode_numericentity($current_setup->get("cookie_link"), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '</button></form>';
                 $disclaimer .= '<p class="cookies justify">' . mb_encode_numericentity($current_setup->get("cookie_after"), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '</p></div></div>';
