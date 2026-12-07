@@ -1,5 +1,13 @@
 ### Versionhistory
 
+#### Version 1.4.0:
+    1. ARTE videos can be embedded like ZDF videos:
+       [arte url="https://www.arte.tv/de/videos/120441-000-A/das-sklaverei-netzwerk/"]caption[/arte]
+       or [arte media_id="120441-000-A" lang="de"]. An ARTE address alone on a line (or in the
+       embed block) becomes the player as well. Consent notice as for every third-party iframe
+    2. The check for videos that no longer exist covers ARTE too
+       (www.arte.tv/<language>/videos/<id>/ answers 404)
+
 #### Version 1.3.0:
     1. Embedded videos that no longer exist at the provider: instead of the player (which only
        shows the provider's error message, after asking for consent first) a notice "Video no

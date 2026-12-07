@@ -16,6 +16,7 @@
 //
 // Geprueft wird vom Server aus, ohne Daten der Besucher und ohne Zugangsschluessel:
 //   ZDF      https://www.zdf.de/<Video-ID>  - 404 heisst: gibt es nicht mehr
+//   ARTE     https://www.arte.tv/<Sprache>/videos/<Kennung>/  - 404 heisst: gibt es nicht mehr
 //   YouTube  oEmbed-Abfrage 401/403/404 UND kein Vorschaubild mehr
 // Jede andere Antwort (auch ein Netzfehler) gilt als "vorhanden" - lieber ein leerer Player als ein
 // laufendes Video, das faelschlich als geloescht gilt.
@@ -35,6 +36,9 @@ function djs_video_source($src) {
         // "videoseries" ist eine Wiedergabeliste, kein einzelnes Video
         return $m[1] === "videoseries" ? null : ["provider" => "youtube", "name" => "YouTube", "id" => $m[1]];
     }
+    if (preg_match('~^(?:https?:)?//(?:www\.)?arte\.tv/embeds/([a-z]{2})/(\d{6}-\d{3}-[A-Z])(?:[?&#/]|$)~', $src, $m)) {
+        return ["provider" => "arte", "name" => "ARTE", "id" => $m[1] . "/" . $m[2]];
+    }
     return null;
 }
 
@@ -53,6 +57,18 @@ function djs_video_http_status($url) {
 function djs_video_remote_state($provider, $id) {
     if ($provider === "zdf") {
         $status = djs_video_http_status("https://www.zdf.de/" . rawurlencode($id));
+        if ($status === 404 || $status === 410) {
+            return "gone";
+        }
+        return ($status >= 200 && $status < 400) ? "ok" : "unknown";
+    }
+
+    if ($provider === "arte") {
+        // $id ist "<Sprache>/<Kennung>"; die Mediathek leitet auf die volle Adresse weiter oder meldet 404
+        if (!preg_match('~^([a-z]{2})/(\d{6}-\d{3}-[A-Z])$~', $id, $m)) {
+            return "unknown";
+        }
+        $status = djs_video_http_status("https://www.arte.tv/" . $m[1] . "/videos/" . $m[2] . "/");
         if ($status === 404 || $status === 410) {
             return "gone";
         }
