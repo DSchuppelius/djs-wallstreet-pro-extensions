@@ -1,5 +1,14 @@
 ### Versionhistory
 
+#### Version 1.6.0:
+    1. ZDF player fills its frame: the player has its own header and footer bar, so in a 16:9
+       frame the picture stood smaller between dark borders (on a phone 131 instead of 182
+       pixels high). The frame is now higher by those bars
+    2. [zdf] accepts every address of the Mediathek - old (.html) and new ones, with a trailing
+       slash or parameters (before, a ?parameter ended up in the video id) - and the player's
+       own address. New: start="12:30" (or seconds) starts the video there
+    3. A ZDF video address (zdf.de/video/... or /play/...) alone on a line becomes the player
+
 #### Version 1.5.0:
     1. Videos from the ARD Mediathek can be embedded:
        [ard url="https://www.ardmediathek.de/video/.../<id>"]caption[/ard] or [ard media_id="<id>"].

@@ -54,3 +54,24 @@ figure.wp-block-embed.wp-block-embed .wp-block-embed__wrapper:has(.djs-video-gon
     font-weight: 600;
     white-space: nowrap;
 }
+
+/* ZDF-Player: Er hat eine eigene Kopfzeile (40px), eine Fusszeile (15px) und 3px Rand je Seite.
+   In einer 16:9-Flaeche blieb fuer das Bild zu wenig Hoehe - es stand verkleinert zwischen dunklen
+   Raendern, am Telefon nur noch gut zwei Drittel breit. Die Flaeche ist deshalb um die Leisten
+   hoeher als 16:9: Bildhoehe (Breite - 6px) * 9/16, plus 55px. */
+figure.wp-block-embed.wp-block-embed-zdf .wp-block-embed__wrapper::before {
+    content: none;
+    display: none;
+}
+
+.wp-block-embed-zdf .embed-zdf {
+    container-type: inline-size;
+}
+
+figure.wp-block-embed.wp-block-embed-zdf iframe.zdf-player {
+    position: static;
+    width: 100%;
+    height: calc(56.25cqi + 52px);
+    aspect-ratio: auto;
+    vertical-align: top;
+}
