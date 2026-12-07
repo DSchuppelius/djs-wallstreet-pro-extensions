@@ -92,34 +92,79 @@ function paypal_donation_shortcode($atts, $content = null) {
 }
 add_shortcode("paypal_donation", "paypal_donation_shortcode");
 
-function zdf_media($atts, $content = null) {
-    $result = "<div>no content</div>";
-    extract(shortcode_atts([
-        "media_id" => "",
-        "src" => "",
-        "url" => "",
-    ], $atts));
-
-    if(!empty($url)){
-        $src = 'https://ngp.zdf.de/miniplayer/embed/?mediaID=' . basename($url, ".html");
-    }elseif(!empty($media_id)) {
-        $src = 'https://ngp.zdf.de/miniplayer/embed/?mediaID=' . $media_id;
+/**
+ * ZDF-Video: Kennung aus einer Adresse der Mediathek - alt (.../sendung-100.html) wie neu
+ * (https://www.zdf.de/video/<rubrik>/<reihe>/<folge-100>, auch mit ?parametern) -, aus der Adresse
+ * des Players oder die Kennung allein.
+ */
+function zdf_media_parse($value) {
+    $value = trim(html_entity_decode((string) $value, ENT_QUOTES, "UTF-8"));
+    if (preg_match('~[?&]mediaID=([A-Za-z0-9_-]+)~', $value, $m)) {
+        return $m[1];
     }
+    if (preg_match('~^https?://~i', $value)) {
+        $path  = (string) parse_url($value, PHP_URL_PATH);
+        $value = preg_replace('~\.html?$~i', "", basename(rtrim($path, "/")));
+    }
+    return preg_match('~^[A-Za-z0-9_-]{3,200}$~', (string) $value) ? $value : null;
+}
 
-    if(!empty($src))
-        $result =
-            '<figure class="wp-block-embed is-type-video is-provider-zdf wp-block-embed-zdf wp-embed-aspect-16-9 wp-has-aspect-ratio">
+/** Zeitangabe fuer den Start: Sekunden ("90") oder "1:30" / "1:02:03" - als Sekunden. */
+function zdf_media_seconds($value) {
+    $value = trim((string) $value);
+    if (!preg_match('~^\d+(?::\d{1,2}){0,2}$~', $value)) {
+        return 0;
+    }
+    $seconds = 0;
+    foreach (explode(":", $value) as $part) {
+        $seconds = $seconds * 60 + (int) $part;
+    }
+    return $seconds;
+}
+
+function zdf_media_html($id, $caption = "", $start = 0) {
+    $src = "https://ngp.zdf.de/miniplayer/embed/?mediaID=" . $id . ($start > 0 ? "&startTime=" . (int) $start : "");
+    return '<figure class="wp-block-embed is-type-video is-provider-zdf wp-block-embed-zdf wp-embed-aspect-16-9 wp-has-aspect-ratio">
                 <div class="wp-block-embed__wrapper">
                     <span class="embed-zdf" style="text-align:center; display: block;">
-                        <iframe loading="lazy" class="zdf-player" width="600" height="338" src="' . $src . '" allowfullscreen="true" style="border:0;" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"></iframe>
+                        <iframe loading="lazy" class="zdf-player" width="600" height="338" src="' . esc_url($src) . '" allowfullscreen="true" style="border:0;" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"></iframe>
                     </span>
                 </div>
-                <figcaption>'. do_shortcode($content) .'</figcaption>
+                <figcaption>' . $caption . '</figcaption>
             </figure>';
+}
 
-    return $result;
+// [zdf url="https://www.zdf.de/video/.../folge-100"]Bildunterschrift[/zdf], [zdf media_id="folge-100"]
+// oder [zdf src="https://ngp.zdf.de/miniplayer/embed/?mediaID=folge-100"]; start="12:30" beginnt dort
+function zdf_media($atts, $content = null) {
+    $atts = shortcode_atts([
+        "media_id" => "",
+        "src"      => "",
+        "url"      => "",
+        "start"    => "",
+    ], $atts);
+
+    $id = null;
+    foreach (["url", "media_id", "src"] as $key) {
+        if ($atts[$key] !== "" && ($id = zdf_media_parse($atts[$key])) !== null) {
+            break;
+        }
+    }
+    if ($id === null) {
+        return "<div>no content</div>";
+    }
+    return zdf_media_html($id, do_shortcode((string) $content), zdf_media_seconds($atts["start"]));
 }
 add_shortcode("zdf", "zdf_media");
+
+// Eine Video-Adresse der ZDF-Mediathek allein in einer Zeile wird zum Player
+function zdf_media_embed_handler($matches, $attr, $url, $rawattr) {
+    $id = zdf_media_parse($url);
+    return $id === null ? esc_url($url) : zdf_media_html($id);
+}
+add_action("init", static function () {
+    wp_embed_register_handler("djs-zdf", '~^https?://(?:www\.)?zdf\.de/(?:video|play)/[^\s]+$~i', "zdf_media_embed_handler");
+});
 
 /**
  * ARTE-Video: Sprache und Kennung aus einer Adresse der Mediathek
