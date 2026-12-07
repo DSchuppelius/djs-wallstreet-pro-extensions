@@ -438,3 +438,18 @@ msgstr "Video nicht mehr verfügbar"
 #, php-format
 msgid "This video has been removed from %s or is no longer public there."
 msgstr "Dieses Video wurde bei %s entfernt oder ist dort nicht mehr öffentlich."
+
+#: functions/basic/video.php
+#, php-format
+msgid "Video only available at %s"
+msgstr "Video nur bei %s verfügbar"
+
+#: functions/basic/video.php
+#, php-format
+msgid "%s does not allow this video to be shown on other websites."
+msgstr "%s lässt die Wiedergabe dieses Videos auf anderen Websites nicht zu."
+
+#: functions/basic/video.php
+#, php-format
+msgid "Watch at %s"
+msgstr "Bei %s ansehen"

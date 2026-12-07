@@ -1,5 +1,15 @@
 ### Versionhistory
 
+#### Version 1.5.0:
+    1. Videos from the ARD Mediathek can be embedded:
+       [ard url="https://www.ardmediathek.de/video/.../<id>"]caption[/ard] or [ard media_id="<id>"].
+       An ARD Mediathek address alone on a line becomes the player as well
+    2. ARD does not allow every programme to be embedded (the player then only says "only
+       available in the ARD Mediathek", after asking for consent). For those a notice with a
+       link to the Mediathek takes the player's place - no consent needed, nothing is loaded
+       from ARD. Detected by www.ardmediathek.de/embed/<id> answering 423; 404 counts as gone.
+       Filter: djs_video_locked_notice
+
 #### Version 1.4.0:
     1. ARTE videos can be embedded like ZDF videos:
        [arte url="https://www.arte.tv/de/videos/120441-000-A/das-sklaverei-netzwerk/"]caption[/arte]

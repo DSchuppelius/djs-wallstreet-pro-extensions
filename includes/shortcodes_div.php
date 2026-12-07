@@ -175,6 +175,55 @@ add_action("init", static function () {
     wp_embed_register_handler("djs-arte", '~^https?://(?:www\.)?arte\.tv/[a-z]{2}/videos/\d{6}-\d{3}-[A-Z](?:/[^\s]*)?$~i', "arte_media_embed_handler");
 });
 
+/**
+ * ARD-Mediathek: Kennung aus einer Adresse der Mediathek
+ * (https://www.ardmediathek.de/video/<reihe>/<titel>/<sender>/<Kennung>) oder die Kennung allein.
+ */
+function ard_media_parse($value) {
+    $value = trim((string) $value);
+    if (preg_match('~ardmediathek\.de/(?:video|embed|player)/(?:[^?#\s]*/)?([A-Za-z0-9_-]{20,400})/?(?:[?#]|$)~', $value, $m)) {
+        return $m[1];
+    }
+    return preg_match('~^[A-Za-z0-9_-]{20,400}$~', $value) ? $value : null;
+}
+
+function ard_media_html($id, $caption = "") {
+    $src = "https://www.ardmediathek.de/embed/" . $id;
+    return '<figure class="wp-block-embed is-type-video is-provider-ard wp-block-embed-ard wp-embed-aspect-16-9 wp-has-aspect-ratio">
+                <div class="wp-block-embed__wrapper">
+                    <span class="embed-ard" style="text-align:center; display: block;">
+                        <iframe loading="lazy" class="ard-player" width="600" height="338" src="' . esc_url($src) . '" allowfullscreen="true" style="border:0;" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"></iframe>
+                    </span>
+                </div>
+                <figcaption>' . $caption . '</figcaption>
+            </figure>';
+}
+
+// [ard url="https://www.ardmediathek.de/video/.../<Kennung>"]Bildunterschrift[/ard] oder [ard media_id="<Kennung>"]
+// Sendungen, deren Einbettung die ARD sperrt, zeigen statt des Players einen Verweis auf die
+// Mediathek (functions/basic/video.php).
+function ard_media($atts, $content = null) {
+    $atts = shortcode_atts([
+        "media_id" => "",
+        "url"      => "",
+    ], $atts);
+
+    $id = ard_media_parse($atts["url"] !== "" ? $atts["url"] : $atts["media_id"]);
+    if ($id === null) {
+        return "<div>no content</div>";
+    }
+    return ard_media_html($id, do_shortcode((string) $content));
+}
+add_shortcode("ard", "ard_media");
+
+function ard_media_embed_handler($matches, $attr, $url, $rawattr) {
+    $id = ard_media_parse($url);
+    return $id === null ? esc_url($url) : ard_media_html($id);
+}
+add_action("init", static function () {
+    wp_embed_register_handler("djs-ard", '~^https?://(?:www\.)?ardmediathek\.de/video/[^\s]+$~i', "ard_media_embed_handler");
+});
+
 function iframe_media($atts, $content = null) {
     $result = "<div>no content</div>";
     extract(shortcode_atts([
