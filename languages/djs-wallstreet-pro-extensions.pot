@@ -297,3 +297,12 @@ msgstr ""
 #: functions/basic/content.php
 msgid "Allow scripts"
 msgstr ""
+
+#: functions/basic/video.php
+msgid "Video no longer available"
+msgstr ""
+
+#: functions/basic/video.php
+#, php-format
+msgid "This video has been removed from %s or is no longer public there."
+msgstr ""

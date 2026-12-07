@@ -429,3 +429,12 @@ msgstr "Dieser Inhalt braucht Skripte von %s. Sie werden erst geladen, wenn du e
 #: functions/basic/content.php
 msgid "Allow scripts"
 msgstr "Skripte erlauben"
+
+#: functions/basic/video.php
+msgid "Video no longer available"
+msgstr "Video nicht mehr verfügbar"
+
+#: functions/basic/video.php
+#, php-format
+msgid "This video has been removed from %s or is no longer public there."
+msgstr "Dieses Video wurde bei %s entfernt oder ist dort nicht mehr öffentlich."
