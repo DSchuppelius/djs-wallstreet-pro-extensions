@@ -192,13 +192,22 @@ function djs_video_gone_html(array $video, $src) {
     return apply_filters("djs_video_gone_notice", $html, $video, $src);
 }
 
-/** Ersetzt die Player geloeschter Videos im Inhalt. Laeuft vor dem Einwilligungs-Hinweis (15). */
-function djs_video_gone_filter($content) {
+/**
+ * Ersetzt die Player geloeschter Videos im Inhalt. Laeuft vor dem Einwilligungs-Hinweis (15).
+ * Nebenbei merkt sich der Beitrag, welche seiner Videos fehlen (Uebersicht im Backend,
+ * video-admin.php) und welches Vorschaubild zu ihm gehoert (video-preview.php).
+ *
+ * @param bool $remember_always auch merken, wenn der Aufruf nicht die Hauptschleife einer Seite ist (Durchlauf im Backend)
+ */
+function djs_video_gone_filter($content, $remember_always = false) {
     if (empty($content) || stripos($content, "<iframe") === false || !apply_filters("djs_video_check_enabled", true)) {
         return $content;
     }
 
-    $out = preg_replace_callback('~<iframe\b[^>]*>.*?</iframe>~is', static function ($match) {
+    $issues  = [];
+    $preview = "";
+    $seen    = 0;
+    $out = preg_replace_callback('~<iframe\b[^>]*>.*?</iframe>~is', static function ($match) use (&$issues, &$preview, &$seen) {
         if (!preg_match('~\ssrc\s*=\s*(["\'])(.*?)\1~is', $match[0], $src)) {
             return $match[0];
         }
@@ -206,12 +215,22 @@ function djs_video_gone_filter($content) {
         if ($video === null) {
             return $match[0];
         }
+        $seen++;
         $state = djs_video_state($video["provider"], $video["id"]);
-        if ($state === "gone") {
-            return djs_video_gone_html($video, $src[2]);
+        if ($state === "gone" || $state === "locked") {
+            $issues[] = ["state" => $state, "name" => $video["name"], "id" => $video["id"]];
+            return $state === "gone" ? djs_video_gone_html($video, $src[2]) : djs_video_locked_html($video, $src[2]);
         }
-        return $state === "locked" ? djs_video_locked_html($video, $src[2]) : $match[0];
+        if ($preview === "" && function_exists("djs_video_preview_url")) {
+            $preview = djs_video_preview_url($video);
+        }
+        return $match[0];
     }, $content);
+
+    // nur fuer den Beitrag, dessen Inhalt gerade als Hauptinhalt der Seite entsteht
+    if ($seen > 0 && function_exists("djs_video_remember") && ($remember_always || (is_singular() && in_the_loop() && is_main_query()))) {
+        djs_video_remember($issues, $preview);
+    }
 
     return $out === null ? $content : $out;
 }

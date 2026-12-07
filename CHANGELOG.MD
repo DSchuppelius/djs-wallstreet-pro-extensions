@@ -1,5 +1,19 @@
 ### Versionhistory
 
+#### Version 1.8.0:
+    1. Tools > Check videos: lists the posts whose embedded video no longer exists at the
+       provider or may not be embedded. The check remembers its result at the post whenever the
+       post is viewed; the button "Check all posts with videos now" runs through all posts with
+       videos in small steps
+    2. Preview images for videos (Customizer > cookie settings, off by default): the video's
+       preview image with a play button stands above the consent notice. The server fetches the
+       image once from the provider (YouTube directly, ZDF/3sat/ARTE/ARD from the programme
+       page), re-encodes it as JPEG (960px at most) and keeps it in uploads/djs-video-previews -
+       visitors load nothing from the provider. Off by default because the images belong to the
+       provider or the video's author. Filters: djs_video_preview_enabled, djs_video_preview_budget
+    3. With preview images switched on, Jetpack uses them for posts without an image of their
+       own (related posts, Open Graph)
+
 #### Version 1.7.0:
     1. 3sat videos can be embedded: [3sat url="https://www.3sat.de/.../folge-100.html"] with the
        same options as [zdf] (media_id, start, caption). A 3sat programme address alone on a

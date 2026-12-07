@@ -34,6 +34,8 @@ class Extensions_Plugin_Setup extends Plugin_Setup {
             "scriptconsent_enabled" => false,
             // Gueltigkeit der Einwilligungs-Cookies in Tagen, 0 = bis zum Schliessen des Browsers
             "consent_cookie_days" => 0,
+            // Vorschaubilder eingebetteter Videos als lokale Kopie zeigen (functions/basic/video-preview.php)
+            "video_preview_enabled" => false,
 
             "symbolfonts_enabled" => false,
 
