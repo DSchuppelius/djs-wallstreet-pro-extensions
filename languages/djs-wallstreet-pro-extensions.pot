@@ -1061,7 +1061,7 @@ msgid "Take over figures from Jetpack"
 msgstr ""
 
 #: functions/basic/stats-jetpack.php
-msgid "Stores the page views and visitors per month that Jetpack has counted so far in the monthly statistics, so that the time before these statistics has figures too. They are incomplete - Jetpack counts only visitors who consented, and there are no pages, countries or durations - and are only shown for months in which nothing was recorded here, so nothing counts twice. Can be repeated at any time."
+msgid "Stores the page views and visitors per month that Jetpack has counted so far in the monthly statistics, so that the time before these statistics has figures too - and, as far as Jetpack still has them, the page views per page, referring website, country and search term. They are incomplete - Jetpack counts only visitors who consented, and there are no visits or durations. The monthly totals only count for months in which nothing was recorded here, so nothing counts twice. Can be repeated at any time and may take a few minutes."
 msgstr ""
 
 #: functions/basic/stats-jetpack.php
@@ -1070,4 +1070,40 @@ msgstr ""
 
 #: functions/basic/stats-jetpack.php
 msgid "Take over figures from Jetpack for all sites"
+msgstr ""
+
+#: functions/basic/stats-jetpack.php
+msgid "According to Jetpack"
+msgstr ""
+
+#: functions/basic/stats-jetpack.php
+msgid "Taken over from Jetpack: page views of the visitors who consented, per page, referring website, country and search term. Jetpack keeps these details for a few years only; they are not added to the figures above."
+msgstr ""
+
+#: functions/basic/stats-jetpack.php
+msgid "Pages (Jetpack)"
+msgstr ""
+
+#: functions/basic/stats-jetpack.php
+msgid "Referring websites (Jetpack)"
+msgstr ""
+
+#: functions/basic/stats-jetpack.php
+msgid "Countries (Jetpack)"
+msgstr ""
+
+#: functions/basic/stats-jetpack.php
+msgid "Search terms (Jetpack)"
+msgstr ""
+
+#: functions/basic/stats-jetpack.php
+msgid "Taking over figures from Jetpack"
+msgstr ""
+
+#: functions/basic/stats-jetpack.php
+msgid "Site %1$d of %2$d: %3$s"
+msgstr ""
+
+#: functions/basic/stats-jetpack.php
+msgid "Please leave this page open - it continues by itself."
 msgstr ""
