@@ -36,4 +36,21 @@ if (!function_exists("djs_extensions_page_path")) {
     }
 }
 
+if (!function_exists("djs_consent_default_text")) {
+    /**
+     * Vorgabe der Hinweistexte ueber ("cookie_before") und unter ("cookie_after") dem Knopf fuer
+     * eingebettete Fremdinhalte - an einer Stelle fuer Einstellungen, Customizer und Ausgabe.
+     */
+    function djs_consent_default_text(string $key): string {
+        if ($key === "cookie_before") {
+            return esc_html__("This content comes from an external provider. If you load it, data such as your IP address is transmitted to the provider, who may set cookies. More about this:", DJS_EXTENSIONS_PLUGIN)
+                . ' <a href="' . djs_extensions_page_path(__("Privacy policy", DJS_EXTENSIONS_PLUGIN)) . '">' . esc_html__("Privacy policy", DJS_EXTENSIONS_PLUGIN) . '</a>.';
+        }
+        if ($key === "cookie_after") {
+            return esc_html__("The consent applies to all embedded content on this website. The link below opens the content directly at the provider.", DJS_EXTENSIONS_PLUGIN);
+        }
+        return "";
+    }
+}
+
 require_once(DJS_EXTENSIONS_PLUGIN_DIR . "plugin_setup_data.php"); ?>

@@ -47,6 +47,41 @@ function djs_consent_label(string $key): string {
     return $text;
 }
 
+/**
+ * Hinweistext ueber oder unter dem Knopf fuer eingebettete Fremdinhalte. Die Vorgaben sind seit
+ * 1.21.0 kurz; steht in den Einstellungen noch der fruehere lange Text (erkannt an seinem Anfang,
+ * englisch oder uebersetzt), gilt ebenfalls die kurze Vorgabe. Eigene Texte bleiben. Unter dem
+ * Knopf kommt bei der Vorgabe der Satz zum Widerruf dazu, wenn es das Cookie-Symbol gibt.
+ */
+function djs_consent_text(string $key): string {
+    $setup = Extensions_Plugin_Setup::instance();
+    $text  = trim((string) $setup->get($key));
+    $old   = [
+        "cookie_before" => "This hidden content may leave traces of third-party vendors on your computer when activated. Perhaps your user behavior could be analyzed via these traces. Please confirm the execution of the content by clicking on the button. On the following pages you can view further information on the use of data on this website:",
+        "cookie_after"  => "Furthermore, you are aware that by activating the content, cookies can be set by third parties. In addition, you are aware that your data processing system interacts with the third-party service. This means that information from your system is transmitted to the third-party provider. If you follow the link below, cookies will probably also be set and data exchanged on the target website.",
+    ];
+    if (!isset($old[$key])) {
+        return $text;
+    }
+    $default = djs_consent_default_text($key);
+    $plain   = static fn(string $html): string => trim(html_entity_decode(wp_strip_all_tags($html), ENT_QUOTES | ENT_HTML5, "UTF-8"));
+    $have    = $plain($text);
+    $is_old  = false;
+    foreach ([$old[$key], translate($old[$key], DJS_EXTENSIONS_PLUGIN)] as $former) {
+        $start = mb_substr($plain($former), 0, 60);
+        if ($start !== "" && str_starts_with($have, $start)) {
+            $is_old = true;
+        }
+    }
+    if ($text !== "" && !$is_old && $have !== $plain($default)) {
+        return $text;
+    }
+    if ($key === "cookie_after" && $setup->get("scriptconsent_enabled")) {
+        $default .= " " . esc_html__("You can withdraw your consent at any time via the cookie symbol.", DJS_EXTENSIONS_PLUGIN);
+    }
+    return $default;
+}
+
 function iframe_cookie_lazy_load($content) {
     $current_setup = Extensions_Plugin_Setup::instance();
     $actual_link = get_the_currentURL();
@@ -81,9 +116,9 @@ function iframe_cookie_lazy_load($content) {
                 // Vorschaubild des Videos (lokale Kopie, video-preview.php), wenn eingeschaltet
                 $disclaimer .= function_exists("djs_video_preview_html") ? mb_encode_numericentity(djs_video_preview_html($src, $label), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") : "";
                 $disclaimer .= '<div class="cookies"><h3>'. esc_html__("Third-party cookies", DJS_EXTENSIONS_PLUGIN).'</h3><div class="inner cookies">';
-                $disclaimer .= '<p class="cookies justify"><b>'. esc_html__("Hint:", DJS_EXTENSIONS_PLUGIN).'</b> ' . mb_encode_numericentity($current_setup->get("cookie_before"), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . "</p>";
+                $disclaimer .= '<p class="cookies justify"><b>'. esc_html__("Hint:", DJS_EXTENSIONS_PLUGIN).'</b> ' . mb_encode_numericentity(djs_consent_text("cookie_before"), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . "</p>";
                 $disclaimer .= '<form class="cookies center" action="' . $actual_link . '"><button class="btn" onclick="allowCookieConsent();" type="button" title="' . mb_encode_numericentity(esc_attr($label), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '">' . mb_encode_numericentity($label, [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '</button></form>';
-                $disclaimer .= '<p class="cookies justify">' . mb_encode_numericentity($current_setup->get("cookie_after"), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '</p></div></div>';
+                $disclaimer .= '<p class="cookies justify">' . mb_encode_numericentity(djs_consent_text("cookie_after"), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '</p></div></div>';
                 $disclaimer .= '<div class="lcd crt"><a href="' . $src . '" target="_blank">' . $src . '</a></div><hr style="width:50%;text-align:center;margin:20px auto">';
 
                 $cookieNode = $post->createElement("div");

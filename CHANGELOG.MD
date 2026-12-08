@@ -1,5 +1,14 @@
 ### Versionhistory
 
+#### Version 1.21.0:
+    1. Notice for embedded third-party content in posts: short texts above and below the
+       button. Above: the content comes from an external provider, loading it transmits data
+       such as the IP address and the provider may set cookies, with a link to the privacy
+       policy. Below: the consent applies to all embedded content of the website, the link
+       underneath leads directly to the provider - and, if the cookie symbol exists, that the
+       consent can be withdrawn there. A site that still has the former long text stored gets
+       the short one; own texts from the Customizer stay. The page cache is emptied once
+
 #### Version 1.20.0:
     1. Notice for embedded third-party content in posts (videos, maps): the button reads
        "Allow external content" instead of "Yes, I would like to activate the content on this

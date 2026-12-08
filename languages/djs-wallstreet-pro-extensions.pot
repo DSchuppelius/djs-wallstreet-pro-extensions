@@ -1123,3 +1123,15 @@ msgstr ""
 #: functions/basic/iframe.php
 msgid "Allow external content"
 msgstr ""
+
+#: functions/plugin/plugin_setup.php functions/basic/iframe.php
+msgid "This content comes from an external provider. If you load it, data such as your IP address is transmitted to the provider, who may set cookies. More about this:"
+msgstr ""
+
+#: functions/plugin/plugin_setup.php functions/basic/iframe.php
+msgid "The consent applies to all embedded content on this website. The link below opens the content directly at the provider."
+msgstr ""
+
+#: functions/plugin/plugin_setup.php functions/basic/iframe.php
+msgid "You can withdraw your consent at any time via the cookie symbol."
+msgstr ""

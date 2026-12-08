@@ -32,7 +32,8 @@
 // 3: "Ja" und "Nein" gelten fuer Skripte und Fremdinhalte zusammen, mit eigenen Texten (1.18.0)
 // 4: kurze Knopftexte (1.19.0)
 // 5: kurzer Knopftext auch im Hinweis fuer eingebettete Inhalte (1.20.0)
-const DJS_EXTENSIONS_CACHE_RULES = 5;
+// 6: kurze Hinweistexte ueber und unter dem Knopf fuer eingebettete Inhalte (1.21.0)
+const DJS_EXTENSIONS_CACHE_RULES = 6;
 const DJS_EXTENSIONS_CACHE_RULES_OPTION = "djs_extensions_cache_rules";
 const DJS_EXTENSIONS_CONSENT_COOKIES = ["scriptconsent_estatus", "cookieconsent_estatus"];
 const DJS_EXTENSIONS_CONSENT_VALUES = ["allow", "dismiss"];
