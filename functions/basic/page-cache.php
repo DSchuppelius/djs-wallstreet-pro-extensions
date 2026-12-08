@@ -30,7 +30,8 @@
 // 2: Der Dialog steht nicht mehr offen im HTML und hat zwei Knoepfe (1.16.0) - gespeicherte Seiten
 //    zeigten sonst weiter den alten, offenen Dialog mit einer Fusszeile, die das Theme nicht mehr kennt.
 // 3: "Ja" und "Nein" gelten fuer Skripte und Fremdinhalte zusammen, mit eigenen Texten (1.18.0)
-const DJS_EXTENSIONS_CACHE_RULES = 3;
+// 4: kurze Knopftexte (1.19.0)
+const DJS_EXTENSIONS_CACHE_RULES = 4;
 const DJS_EXTENSIONS_CACHE_RULES_OPTION = "djs_extensions_cache_rules";
 const DJS_EXTENSIONS_CONSENT_COOKIES = ["scriptconsent_estatus", "cookieconsent_estatus"];
 const DJS_EXTENSIONS_CONSENT_VALUES = ["allow", "dismiss"];

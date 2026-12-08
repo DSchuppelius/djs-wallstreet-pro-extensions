@@ -1243,3 +1243,11 @@ msgstr "Bitte diese Seite offen lassen - es geht von selbst weiter."
 #: functions/basic/jscript.php
 msgid "Third-party scripts are switched off on this page. Click to decide."
 msgstr "Skripte von Drittanbietern sind auf dieser Seite ausgeschaltet. Zum Entscheiden klicken."
+
+#: functions/basic/jscript.php
+msgid "Decline"
+msgstr "Ablehnen"
+
+#: functions/basic/jscript.php
+msgid "Allow scripts and external content"
+msgstr "Skripte und externe Inhalte erlauben"
