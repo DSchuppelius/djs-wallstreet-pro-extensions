@@ -1,5 +1,18 @@
 ### Versionhistory
 
+#### Version 1.16.0:
+    1. Third-party scripts: the dialog no longer opens by itself on the first visit - it
+       overwhelmed visitors. It opens with a click on the cookie symbol. As long as nothing
+       has been decided and a third-party script was really blocked on the page, the symbol
+       gets the class is-pending (the theme lets it glow); the decision removes it. Nothing
+       changes about the blocking: without consent no third-party script is loaded
+    2. The dialog has two buttons instead of four: allow scripts or decline. Embedded
+       third-party content (videos, maps) is still unlocked by the notice in the post
+       itself; "No" also withdraws that consent. The two Customizer texts for "accept all"
+       and "decline all" are gone
+    3. Cookie symbol: has a label for screen readers and a tooltip; opening the dialog moves
+       the keyboard focus into it
+
 #### Version 1.15.0:
     1. Visitor statistics: taking over from Jetpack now also stores the page views per page,
        referring website, country and search term for every month Jetpack still has them for

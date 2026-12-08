@@ -1239,3 +1239,7 @@ msgstr "Seite %1$d von %2$d: %3$s"
 #: functions/basic/stats-jetpack.php
 msgid "Please leave this page open - it continues by itself."
 msgstr "Bitte diese Seite offen lassen - es geht von selbst weiter."
+
+#: functions/basic/jscript.php
+msgid "Third-party scripts are switched off on this page. Click to decide."
+msgstr "Skripte von Drittanbietern sind auf dieser Seite ausgeschaltet. Zum Entscheiden klicken."
