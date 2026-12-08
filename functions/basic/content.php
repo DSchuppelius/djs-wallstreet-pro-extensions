@@ -65,7 +65,7 @@ if ($current_setup->get("scriptconsent_enabled")) {
             return $html;
         }
         if ($hosts) {
-            $notice = '<div class="cookies djs-script-notice"><h3>' . esc_html__("Third-party scripts", DJS_EXTENSIONS_PLUGIN) . '</h3><div class="inner cookies">'
+            $notice = '<div class="cookies djs-script-notice"><h3>' . esc_html__("External scripts", DJS_EXTENSIONS_PLUGIN) . '</h3><div class="inner cookies">'
                 . '<p class="cookies">' . esc_html(sprintf(
                     /* translators: %s: Liste der Hostnamen */
                     __("This content needs scripts from %s. They are only loaded once you allow it.", DJS_EXTENSIONS_PLUGIN),

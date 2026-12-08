@@ -1139,3 +1139,27 @@ msgstr ""
 #: functions/basic/iframe.php
 msgid "External content"
 msgstr ""
+
+#: functions/plugin/plugin_setup.php functions/basic/iframe.php
+msgid "This website uses scripts from external providers. If they are loaded, data such as your IP address is transmitted to the providers, who may set cookies. More about this:"
+msgstr ""
+
+#: functions/plugin/plugin_setup.php functions/basic/iframe.php
+msgid "This website uses scripts and embedded content from external providers. If they are loaded, data such as your IP address is transmitted to the providers, who may set cookies. More about this:"
+msgstr ""
+
+#: functions/basic/iframe.php
+msgid "You can change your decision at any time via the cookie symbol."
+msgstr ""
+
+#: functions/basic/jscript.php functions/basic/content.php
+msgid "External scripts"
+msgstr ""
+
+#: functions/basic/jscript.php
+msgid "External scripts and content"
+msgstr ""
+
+#: functions/basic/jscript.php
+msgid "External scripts are switched off on this page. Click to decide."
+msgstr ""

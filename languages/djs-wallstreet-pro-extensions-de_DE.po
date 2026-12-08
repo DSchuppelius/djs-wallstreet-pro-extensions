@@ -1271,3 +1271,27 @@ msgstr "Sie können Ihre Zustimmung jederzeit über das Cookie-Symbol widerrufen
 #: functions/basic/iframe.php
 msgid "External content"
 msgstr "Externer Inhalt"
+
+#: functions/plugin/plugin_setup.php functions/basic/iframe.php
+msgid "This website uses scripts from external providers. If they are loaded, data such as your IP address is transmitted to the providers, who may set cookies. More about this:"
+msgstr "Diese Website nutzt Skripte externer Anbieter. Werden sie geladen, werden Daten wie Ihre IP-Adresse an die Anbieter übertragen, und diese können Cookies setzen. Mehr dazu:"
+
+#: functions/plugin/plugin_setup.php functions/basic/iframe.php
+msgid "This website uses scripts and embedded content from external providers. If they are loaded, data such as your IP address is transmitted to the providers, who may set cookies. More about this:"
+msgstr "Diese Website nutzt Skripte und eingebettete Inhalte externer Anbieter. Werden sie geladen, werden Daten wie Ihre IP-Adresse an die Anbieter übertragen, und diese können Cookies setzen. Mehr dazu:"
+
+#: functions/basic/iframe.php
+msgid "You can change your decision at any time via the cookie symbol."
+msgstr "Ihre Entscheidung können Sie jederzeit über das Cookie-Symbol ändern."
+
+#: functions/basic/jscript.php functions/basic/content.php
+msgid "External scripts"
+msgstr "Externe Skripte"
+
+#: functions/basic/jscript.php
+msgid "External scripts and content"
+msgstr "Externe Skripte und Inhalte"
+
+#: functions/basic/jscript.php
+msgid "External scripts are switched off on this page. Click to decide."
+msgstr "Externe Skripte sind auf dieser Seite ausgeschaltet. Zum Entscheiden klicken."
