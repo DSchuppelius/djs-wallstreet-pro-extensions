@@ -46,6 +46,12 @@ function closeScriptConsent() {
     var el = document.getElementById("script_fullscreen");
     if (el) el.classList.remove("open");
 }
+function allowAllConsent() {
+    setConsentCookie("cookieconsent_estatus", "allow");
+    setConsentCookie("scriptconsent_estatus", "allow");
+    location.reload(true);
+}
+
 function denyAllConsent() {
     // bisherigen Status auslesen
     var oldStatus = getConsentCookie("cookieconsent_estatus");

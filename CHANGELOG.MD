@@ -1,5 +1,12 @@
 ### Versionhistory
 
+#### Version 1.18.0:
+    1. Third-party scripts dialog: if third-party content is asked for as well (embedded videos
+       and maps, Gravatar), "Yes" and "No" apply to both together again - scripts and content.
+       Since 1.16.0 "Yes" only allowed scripts, and Gravatar images could only be unlocked by
+       clicking the notice of an embedded video somewhere. The two Customizer texts for this
+       pair of buttons are back; the page cache is emptied once
+
 #### Version 1.17.1:
     1. Page cache (WP-Optimize): is emptied once after the update, as soon as an administrator
        opens the backend of a site. Pages stored before 1.16.0 still contained the old dialog -
