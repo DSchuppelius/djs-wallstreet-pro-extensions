@@ -1153,3 +1153,7 @@ msgstr "Die folgenden Einstellungen auf alle Seiten übertragen (sonst behält j
 #: functions/basic/stats-network.php
 msgid "Switch the statistics on or off for the sites"
 msgstr "Statistik für die Seiten ein- oder ausschalten"
+
+#: functions/basic/stats-admin.php
+msgid "Page views of all sites"
+msgstr "Seitenaufrufe aller Seiten"

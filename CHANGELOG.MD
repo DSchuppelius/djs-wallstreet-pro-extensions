@@ -1,5 +1,14 @@
 ### Versionhistory
 
+#### Version 1.13.0:
+    1. Visitor statistics, network view: the page views counted by Jetpack for comparison - as
+       a line over the stacked bars (sum of the sites shown), as a tile and as a column per site,
+       in "Months and years" also for the time before the own statistics. Fetched per site from
+       WordPress.com (each site has its own connection), at most once an hour; sites without
+       Jetpack show a dash
+    2. The charts of the network view now stack page views instead of visits, so the bars and
+       the Jetpack line measure the same; the table of months and years shows page views as well
+
 #### Version 1.12.0:
     1. Visitor statistics in a multisite: Network administration > Settings > Visitor statistics
        switches the recording on or off for all sites at once (one tick per site) and can apply

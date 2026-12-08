@@ -742,7 +742,7 @@ add_action("network_admin_menu", static function (): void {
     $GLOBALS["djs_stats_hooks"][] = add_submenu_page("index.php", __("Visitor statistics", DJS_EXTENSIONS_PLUGIN), __("Visitor statistics", DJS_EXTENSIONS_PLUGIN), "manage_network", "djs-stats-network", "djs_stats_network_page");
 });
 
-// Besuche je Seite und Zeitabschnitt (Tag, ab 100 Tagen Monat) - gelesen wird direkt aus den
+// Besuche und Aufrufe je Seite und Zeitabschnitt (Tag, ab 100 Tagen Monat) - gelesen wird direkt aus den
 // Tabellen der Seiten, ohne switch_to_blog().
 function djs_stats_network_data(array $f): array {
     global $wpdb;
@@ -763,11 +763,12 @@ function djs_stats_network_data(array $f): array {
             foreach ($total as $key => $sum) {
                 $total[$key] = $sum + (int) $row[$key];
             }
-            $buckets[(string) $row["b"]] = (int) $row["visits"];
+            $buckets[(string) $row["b"]] = (int) $row["views"];
         }
         $sites[] = [
             "name" => $site->domain . ($site->path !== "/" ? untrailingslashit($site->path) : ""),
             "url" => add_query_arg(["page" => "djs-stats", "range" => $f["range"]], get_admin_url($blog_id, "index.php")),
+            "id" => $blog_id,
             "buckets" => $buckets,
         ] + $total;
     }
@@ -776,7 +777,14 @@ function djs_stats_network_data(array $f): array {
     for ($time = strtotime($f["from"] . " UTC"), $end = strtotime($f["to"] . " UTC"); $time <= $end; $time += DAY_IN_SECONDS) {
         $labels[gmdate($monthly ? "Y-m" : "Y-m-d", $time)] = $monthly ? date_i18n("M Y", $time) : date_i18n("j. M", $time);
     }
-    return ["sites" => $sites, "labels" => $labels];
+    // Vergleich mit Jetpack: Aufrufe je Seite und Abschnitt
+    $jetpack = djs_stats_jetpack_network(array_column($sites, "id"), $monthly ? "month" : "day", $monthly ? count($labels) : $f["days"], $f["to"]);
+    foreach ($sites as $i => $site) {
+        $rows = array_intersect_key($jetpack[$site["id"]] ?? [], $labels);
+        $sites[$i]["jetpack"] = isset($jetpack[$site["id"]]) ? (int) array_sum($rows) : null;
+        $sites[$i]["jetpack_buckets"] = $rows;
+    }
+    return ["sites" => $sites, "labels" => $labels, "jetpack" => (bool) $jetpack];
 }
 
 function djs_stats_network_page(): void {
@@ -808,6 +816,9 @@ function djs_stats_network_page(): void {
     echo djs_stats_tile(__("Page views", DJS_EXTENSIONS_PLUGIN), number_format_i18n($sum("views")), null, null);
     echo djs_stats_tile(__("Bounce rate", DJS_EXTENSIONS_PLUGIN), djs_stats_percent($sum("bounces"), $sum("visits")), null, null);
     echo djs_stats_tile(__("Avg. visit duration", DJS_EXTENSIONS_PLUGIN), $sum("visits") ? djs_stats_duration($sum("seconds") / $sum("visits")) : "–", null, null);
+    if ($data["jetpack"]) {
+        echo djs_stats_tile(__("Page views (Jetpack)", DJS_EXTENSIONS_PLUGIN), number_format_i18n($sum("jetpack")), null, null);
+    }
     // phpcs:enable
     echo "</div>";
 
@@ -823,15 +834,27 @@ function djs_stats_network_page(): void {
                 $series[$slot]["data"][$n] = ($series[$slot]["data"][$n] ?? 0) + ($site["buckets"][$bucket] ?? 0);
             }
         }
+        $values = array_column($series, "data");
+        $legend = array_column($series, "name");
+        if ($data["jetpack"]) {
+            // Jetpack als Linie: Summe der Seiten je Abschnitt
+            $line = [];
+            foreach (array_keys($data["labels"]) as $bucket) {
+                $line[] = (int) array_sum(array_map(static fn(array $site): int => (int) ($site["jetpack_buckets"][$bucket] ?? 0), $sites));
+            }
+            $values[] = $line;
+            $legend[] = __("Page views (Jetpack)", DJS_EXTENSIONS_PLUGIN);
+        }
         echo '<div class="djs-stats__chart djs-stats__chart--main">' . djs_stats_chart([ // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-            "type" => "bar",
+            "type" => $data["jetpack"] ? "combo" : "bar",
+            "lines" => $data["jetpack"] ? (string) count($values) : "",
             "stacked" => "1",
             "labels" => wp_json_encode(array_values($data["labels"])),
-            "values" => wp_json_encode(array_column($series, "data")),
-            "series" => wp_json_encode(array_column($series, "name")),
-            "title" => __("Visits of all sites", DJS_EXTENSIONS_PLUGIN),
+            "values" => wp_json_encode($values),
+            "series" => wp_json_encode($legend),
+            "title" => __("Page views of all sites", DJS_EXTENSIONS_PLUGIN),
             "height" => "22rem",
-        ]) . "</div>";
+        ]) . ($data["jetpack"] ? djs_stats_jetpack_note() : "") . "</div>";
         echo '<div class="djs-stats__charts">' . djs_stats_chart([ // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
             "type" => "doughnut",
             "labels" => wp_json_encode(array_column($series, "name")),
@@ -843,19 +866,21 @@ function djs_stats_network_page(): void {
 
     $rows = [];
     foreach ($sites as $site) {
-        $rows[] = [
-            "label" => $site["name"],
-            "url" => $site["url"],
-            "n" => $site["visits"],
-            "cells" => [
-                number_format_i18n($site["visitors"]), number_format_i18n($site["visits"]), number_format_i18n($site["views"]),
-                $site["visits"] ? number_format_i18n($site["views"] / $site["visits"], 2) : "–",
-                djs_stats_percent($site["bounces"], $site["visits"]), djs_stats_duration($site["visits"] ? $site["seconds"] / $site["visits"] : 0),
-            ],
+        $cells = [
+            number_format_i18n($site["visitors"]), number_format_i18n($site["visits"]), number_format_i18n($site["views"]),
+            $site["visits"] ? number_format_i18n($site["views"] / $site["visits"], 2) : "–",
+            djs_stats_percent($site["bounces"], $site["visits"]), djs_stats_duration($site["visits"] ? $site["seconds"] / $site["visits"] : 0),
         ];
+        if ($data["jetpack"]) {
+            $cells[] = $site["jetpack"] === null ? "–" : number_format_i18n($site["jetpack"]);
+        }
+        $rows[] = ["label" => $site["name"], "url" => $site["url"], "n" => $site["visits"], "cells" => $cells];
     }
     usort($rows, static fn(array $a, array $b): int => $b["n"] <=> $a["n"]);
     $head = [__("Site", DJS_EXTENSIONS_PLUGIN), __("Visitors", DJS_EXTENSIONS_PLUGIN), __("Visits", DJS_EXTENSIONS_PLUGIN), __("Page views", DJS_EXTENSIONS_PLUGIN), __("Pages per visit", DJS_EXTENSIONS_PLUGIN), __("Bounce rate", DJS_EXTENSIONS_PLUGIN), __("Avg. duration", DJS_EXTENSIONS_PLUGIN)];
+    if ($data["jetpack"]) {
+        $head[] = __("Page views (Jetpack)", DJS_EXTENSIONS_PLUGIN);
+    }
     echo '<div class="djs-stats__grid djs-stats__grid--single">' . djs_stats_render_table("sites", __("Sites", DJS_EXTENSIONS_PLUGIN), $head, $rows, $f, PHP_INT_MAX) . "</div>"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
     echo '<p class="description">' . esc_html__("Sites on which the statistics were never switched on are missing. Click a site for its details and filters.", DJS_EXTENSIONS_PLUGIN) . "</p>";
     djs_stats_network_settings_link();

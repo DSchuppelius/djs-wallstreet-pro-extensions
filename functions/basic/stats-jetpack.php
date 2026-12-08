@@ -16,11 +16,14 @@
 // sondern nur daneben gezeigt: als Linie im Verlauf und als Spalte in den Tabellen. Fuer die Zeit
 // vor dem Einschalten der eigenen Statistik sind sie der einzige Anhaltspunkt.
 // Jetpack liefert Summen je Tag, Monat oder Jahr fuer die ganze Seite; mit gesetzten Filtern
-// waere der Vergleich schief, die Linie entfaellt dann.
+// waere der Vergleich schief, die Linie entfaellt dann. In der Netzwerk-Ansicht ist die Linie
+// die Summe der Seiten, die dort stehen.
 // Abschalten: Filter djs_stats_jetpack.
 
 function djs_stats_jetpack_available(): bool {
-    static $available = null;
+    // je Seite des Netzwerks: das Modul ist je Seite ein- oder ausgeschaltet
+    static $known = [];
+    $available = &$known[get_current_blog_id()];
     if ($available === null) {
         $available = class_exists("Automattic\\Jetpack\\Stats\\WPCOM_Stats")
             && class_exists("Jetpack") && Jetpack::is_module_active("stats")
@@ -60,6 +63,25 @@ function djs_stats_jetpack_visits(string $unit, int $quantity, string $end): arr
     // Fehlschlaege nur kurz merken (z. B. Jetpack gerade nicht verbunden)
     set_transient($cache, $result, $result ? HOUR_IN_SECONDS : 5 * MINUTE_IN_SECONDS);
     return $result;
+}
+
+// Seitenaufrufe laut Jetpack fuer mehrere Seiten des Netzwerks: [Blog-ID => [Abschnitt => Aufrufe]].
+// Jede Seite hat ihre eigene Verbindung zu WordPress.com - abgefragt wird deshalb je Seite
+// (switch_to_blog), das Ergebnis bleibt je Seite eine Stunde gespeichert.
+function djs_stats_jetpack_network(array $blog_ids, string $unit, int $quantity, string $end): array {
+    $views = [];
+    if (!is_multisite() || !class_exists("Automattic\\Jetpack\\Stats\\WPCOM_Stats")) {
+        return $views;
+    }
+    foreach ($blog_ids as $blog_id) {
+        switch_to_blog((int) $blog_id);
+        $rows = djs_stats_jetpack_visits($unit, $quantity, $end);
+        restore_current_blog();
+        if ($rows) {
+            $views[(int) $blog_id] = array_map(static fn(array $row): int => $row["views"], $rows);
+        }
+    }
+    return $views;
 }
 
 function djs_stats_jetpack_note(): string {
