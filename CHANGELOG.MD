@@ -1,5 +1,11 @@
 ### Versionhistory
 
+#### Version 1.21.1:
+    1. Notice for embedded third-party content in posts: the heading reads "External content"
+       instead of "Third-party cookies" - it matches the button "Allow external content" and
+       the text, which is about loading the content, not only about cookies. The page cache
+       is emptied once
+
 #### Version 1.21.0:
     1. Notice for embedded third-party content in posts: short texts above and below the
        button. Above: the content comes from an external provider, loading it transmits data

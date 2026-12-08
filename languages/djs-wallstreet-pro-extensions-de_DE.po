@@ -1267,3 +1267,7 @@ msgstr "Die Zustimmung gilt für alle eingebetteten Inhalte dieser Website. Der 
 #: functions/plugin/plugin_setup.php functions/basic/iframe.php
 msgid "You can withdraw your consent at any time via the cookie symbol."
 msgstr "Sie können Ihre Zustimmung jederzeit über das Cookie-Symbol widerrufen."
+
+#: functions/basic/iframe.php
+msgid "External content"
+msgstr "Externer Inhalt"
