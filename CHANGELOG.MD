@@ -9,6 +9,11 @@
        consent can be withdrawn there. A site that still has the former long text stored gets
        the short one; own texts from the Customizer stay. The page cache is emptied once
 
+#### Version 1.20.1:
+    1. Visitor statistics, network view: referring websites according to Jetpack also leave out
+       subdomains of the network's own domains and Google's AMP copies of the own pages
+       (...cdn.ampproject.org)
+
 #### Version 1.20.0:
     1. Notice for embedded third-party content in posts (videos, maps): the button reads
        "Allow external content" instead of "Yes, I would like to activate the content on this
