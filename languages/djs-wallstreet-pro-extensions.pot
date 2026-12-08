@@ -885,3 +885,13 @@ msgstr ""
 #: functions/basic/stats-admin.php
 msgid "Language"
 msgstr ""
+
+#: functions/basic/stats-geo.php
+#, php-format
+msgid "The server may not create files in %s. Create the folder and make it writable for the web server, then load the database again."
+msgstr ""
+
+#: functions/basic/stats-geo.php
+#, php-format
+msgid "The file %s could not be written."
+msgstr ""

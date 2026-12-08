@@ -25,9 +25,40 @@ const DJS_STATS_GEO_STATE = "djs_stats_geo";
 // Tage, nach denen die Datenbank erneuert wird
 const DJS_STATS_GEO_MAX_AGE = 32;
 
-// Ein Ordner fuer alle Seiten des Netzwerks.
+// Ordner, in denen die Datenbank liegen darf: zuerst einer fuer alle Seiten des Netzwerks, sonst
+// der Upload-Ordner der Seite (in den WordPress selbst schreibt).
+function djs_stats_geo_dirs(): array {
+    $dirs = [WP_CONTENT_DIR . "/uploads/djs-stats"];
+    $upload = wp_upload_dir(null, false);
+    if (!empty($upload["basedir"])) {
+        $dirs[] = trailingslashit($upload["basedir"]) . "djs-stats";
+    }
+    return array_values(array_unique(array_map("trailingslashit", (array) apply_filters("djs_stats_geo_dirs", $dirs))));
+}
+
+// Der Ordner mit der Datenbank; gibt es noch keine, der erste der moeglichen.
 function djs_stats_geo_dir(): string {
-    return trailingslashit((string) apply_filters("djs_stats_geo_dir", WP_CONTENT_DIR . "/uploads/djs-stats"));
+    $dirs = djs_stats_geo_dirs();
+    foreach ($dirs as $dir) {
+        if (is_readable($dir . "geo4.bin")) {
+            return $dir;
+        }
+    }
+    return $dirs[0];
+}
+
+// Laesst sich im Ordner wirklich eine Datei anlegen? Nicht is_writable(): Auf eingebundenen
+// Netzlaufwerken und mit ACLs sagen die Dateirechte darueber nichts Verlaessliches.
+function djs_stats_geo_dir_usable(string $dir): bool {
+    if (!wp_mkdir_p($dir)) {
+        return false;
+    }
+    $probe = $dir . "probe-" . wp_generate_password(8, false) . ".tmp";
+    if (@file_put_contents($probe, "1") === false) {
+        return false;
+    }
+    @unlink($probe);
+    return true;
 }
 
 function djs_stats_geo_ready(): bool {
@@ -118,10 +149,16 @@ function djs_stats_geo_fetch(): string {
     if (!function_exists("gzopen")) {
         return __("The server cannot unpack the country database (PHP extension zlib is missing).", DJS_EXTENSIONS_PLUGIN);
     }
-    $dir = djs_stats_geo_dir();
-    if (!wp_mkdir_p($dir) || !wp_is_writable($dir)) {
+    $dir = "";
+    foreach (djs_stats_geo_dirs() as $candidate) {
+        if (djs_stats_geo_dir_usable($candidate)) {
+            $dir = $candidate;
+            break;
+        }
+    }
+    if ($dir === "") {
         /* translators: %s: Ordner */
-        return sprintf(__("The folder %s is not writable.", DJS_EXTENSIONS_PLUGIN), $dir);
+        return sprintf(__("The server may not create files in %s. Create the folder and make it writable for the web server, then load the database again.", DJS_EXTENSIONS_PLUGIN), implode(", ", djs_stats_geo_dirs()));
     }
     require_once ABSPATH . "wp-admin/includes/file.php";
     // Die Datei des laufenden Monats erscheint in dessen ersten Tagen - sonst die des Vormonats
@@ -140,8 +177,8 @@ function djs_stats_geo_fetch(): string {
         @set_time_limit(300);
     }
     $in = gzopen($download, "rb");
-    $out4 = fopen($dir . "geo4.tmp", "wb");
-    $out6 = fopen($dir . "geo6.tmp", "wb");
+    $out4 = @fopen($dir . "geo4.tmp", "wb");
+    $out6 = @fopen($dir . "geo6.tmp", "wb");
     $count = 0;
     $last = ["", ""];
     if ($in && $out4 && $out6) {
@@ -181,9 +218,14 @@ function djs_stats_geo_fetch(): string {
         return __("The downloaded country database is incomplete.", DJS_EXTENSIONS_PLUGIN);
     }
     foreach (["geo4", "geo6"] as $name) {
+        // Umbenennen ersetzt die alte Datei in einem Schritt; wo das nicht geht, kopieren
         if (!@rename($dir . $name . ".tmp", $dir . $name . ".bin")) {
-            /* translators: %s: Ordner */
-            return sprintf(__("The folder %s is not writable.", DJS_EXTENSIONS_PLUGIN), $dir);
+            $copied = @copy($dir . $name . ".tmp", $dir . $name . ".bin");
+            @unlink($dir . $name . ".tmp");
+            if (!$copied) {
+                /* translators: %s: Datei */
+                return sprintf(__("The file %s could not be written.", DJS_EXTENSIONS_PLUGIN), $dir . $name . ".bin");
+            }
         }
     }
     return "";

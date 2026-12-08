@@ -1017,3 +1017,13 @@ msgstr "Seiten, auf denen die Statistik nie eingeschaltet war, fehlen. Ein Klick
 #: functions/basic/stats-admin.php
 msgid "Language"
 msgstr "Sprache"
+
+#: functions/basic/stats-geo.php
+#, php-format
+msgid "The server may not create files in %s. Create the folder and make it writable for the web server, then load the database again."
+msgstr "Der Server darf in %s keine Dateien anlegen. Den Ordner anlegen und für den Webserver beschreibbar machen, dann die Datenbank erneut laden."
+
+#: functions/basic/stats-geo.php
+#, php-format
+msgid "The file %s could not be written."
+msgstr "Die Datei %s konnte nicht geschrieben werden."
