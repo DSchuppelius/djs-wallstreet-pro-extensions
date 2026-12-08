@@ -36,8 +36,9 @@ const DJS_STATS_VISIT_GAP = 1800;
 // Mehr Aufrufe nimmt ein einzelner Besuch nicht an (Schutz vor Skripten, die die Route fluten)
 const DJS_STATS_VISIT_MAX_VIEWS = 300;
 
-function djs_stats_settings(): array {
-    $stored = get_option(DJS_STATS_OPTION);
+// $blog_id: Einstellungen einer anderen Seite des Netzwerks
+function djs_stats_settings(?int $blog_id = null): array {
+    $stored = $blog_id === null || !is_multisite() ? get_option(DJS_STATS_OPTION) : get_blog_option($blog_id, DJS_STATS_OPTION);
     $stored = is_array($stored) ? $stored : [];
     return [
         "enabled" => !empty($stored["enabled"]),

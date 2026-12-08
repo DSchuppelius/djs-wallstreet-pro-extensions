@@ -1096,3 +1096,60 @@ msgstr "Seitenaufrufe (Jetpack)"
 #: functions/basic/stats-jetpack.php
 msgid "Jetpack counts only visitors who consented and is shown for comparison - its figures are not added to the ones recorded here."
 msgstr "Jetpack zählt nur Besucher, die zugestimmt haben, und steht hier zum Vergleich - seine Zahlen werden nicht zu den hier erfassten addiert."
+
+#: functions/basic/stats-network.php
+msgid "Record visits on these sites"
+msgstr "Besuche auf diesen Seiten erfassen"
+
+#: functions/basic/stats-network.php
+msgid "Without cookies and without third parties. Each site that records visits needs the recording in its privacy policy - a suggested text is in the site's backend under Settings > Privacy > Policy guide. Sites added to the network later start switched off."
+msgstr "Ohne Cookies und ohne Dritte. Jede Seite, die Besuche erfasst, braucht die Erfassung in ihrer Datenschutzerklärung - ein Textvorschlag steht im Backend der Seite unter Einstellungen > Datenschutz > Leitfaden. Seiten, die später zum Netzwerk kommen, sind zunächst ausgeschaltet."
+
+#: functions/basic/stats-network.php
+msgid "Select all"
+msgstr "Alle auswählen"
+
+#: functions/basic/stats-network.php
+msgid "Select none"
+msgstr "Keine auswählen"
+
+#: functions/basic/stats-network.php
+msgid "Do Not Track"
+msgstr "Do Not Track"
+
+#: functions/basic/stats-network.php
+msgid "yes"
+msgstr "ja"
+
+#: functions/basic/stats-network.php
+msgid "no"
+msgstr "nein"
+
+#: functions/basic/stats-network.php
+#, php-format
+msgid "%d days"
+msgstr "%d Tage"
+
+#: functions/basic/stats-network.php
+msgid "respected"
+msgstr "beachtet"
+
+#: functions/basic/stats-network.php
+msgid "ignored"
+msgstr "ignoriert"
+
+#: functions/basic/stats-network.php
+msgid "Settings of the site"
+msgstr "Einstellungen der Seite"
+
+#: functions/basic/stats-network.php
+msgid "The same settings for all sites"
+msgstr "Dieselben Einstellungen für alle Seiten"
+
+#: functions/basic/stats-network.php
+msgid "Apply the following settings to all sites (otherwise each site keeps its own)"
+msgstr "Die folgenden Einstellungen auf alle Seiten übertragen (sonst behält jede Seite ihre eigenen)"
+
+#: functions/basic/stats-network.php
+msgid "Switch the statistics on or off for the sites"
+msgstr "Statistik für die Seiten ein- oder ausschalten"
