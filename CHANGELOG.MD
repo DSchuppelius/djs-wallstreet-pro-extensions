@@ -1,5 +1,10 @@
 ### Versionhistory
 
+#### Version 1.19.1:
+    1. Visitor statistics, network view: referring websites according to Jetpack no longer
+       list the network's own domains - those are clicks between the own sites, not referrals
+       from outside. The view of a single site still shows them
+
 #### Version 1.19.0:
     1. Third-party scripts dialog: short button texts - "Allow scripts and external content"
        (or "Allow scripts" if third-party content is not asked for) and "Decline" instead of

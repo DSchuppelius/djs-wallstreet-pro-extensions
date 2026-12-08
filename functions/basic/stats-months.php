@@ -342,9 +342,17 @@ function djs_stats_jetpack_tables(callable $rows, array $more): void {
 
 // Aus Jetpack uebernommene Einzelheiten aller Seiten zusammen: [Schluessel => Aufrufe].
 // Seiten tragen die Domain davor, Verweise, Laender und Suchbegriffe werden addiert.
+// Verweise von den eigenen Domains des Netzwerks bleiben weg - das sind Klicks zwischen den
+// eigenen Seiten, keine fremden Verweise.
 function djs_stats_network_jetpack_rows(array $sites, string $dim, string $period, int $limit): array {
     global $wpdb;
     $sum = [];
+    $own = [];
+    if ($dim === "jp-ref") {
+        foreach (get_sites(["number" => 500]) as $site) {
+            $own[djs_stats_jetpack_host("https://" . $site->domain . "/")] = true;
+        }
+    }
     foreach ($sites as $site) {
         if (empty($site["table"])) {
             continue;
@@ -352,6 +360,9 @@ function djs_stats_network_jetpack_rows(array $sites, string $dim, string $perio
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT k, SUM(views) views FROM " . djs_stats_table("months", (int) $site["id"]) . " WHERE dim = %s AND month LIKE %s GROUP BY k ORDER BY views DESC, k LIMIT 2000", $dim, $wpdb->esc_like($period) . "%"), ARRAY_A) as $row) {
             $key = $dim === "jp-page" ? $site["name"] . $row["k"] : (string) $row["k"];
+            if (isset($own[$key])) {
+                continue;
+            }
             $sum[$key] = ($sum[$key] ?? 0) + (int) $row["views"];
         }
     }
