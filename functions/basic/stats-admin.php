@@ -347,6 +347,10 @@ function djs_stats_admin_load(): void {
             if (!empty($_POST["enabled"]) && !empty($_POST["geo"]) && !djs_stats_geo_ready()) {
                 $notice = djs_stats_geo_update(true) === "" ? "saved" : "geo-failed";
             }
+        } elseif ($action === "jetpack") {
+            $count = djs_stats_jetpack_import();
+            wp_safe_redirect(add_query_arg(["djs_notice" => $count < 0 ? "jp-failed" : "jp-imported", "djs_n" => max(0, $count)], djs_stats_settings_url()));
+            exit;
         } elseif ($action === "geo") {
             $notice = djs_stats_geo_update(true) === "" ? "geo-loaded" : "geo-failed";
         } elseif ($action === "erase" && get_option(DJS_STATS_DB_OPTION) === DJS_STATS_DB) {
@@ -512,7 +516,14 @@ function djs_stats_admin_notice(): void {
     // phpcs:ignore WordPress.Security.NonceVerification.Recommended
     $notice = isset($_GET["djs_notice"]) ? sanitize_key(wp_unslash($_GET["djs_notice"])) : "";
     $state = get_site_option(DJS_STATS_GEO_STATE);
+    // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+    $count = isset($_GET["djs_n"]) ? absint($_GET["djs_n"]) : 0;
     $texts = [
+        /* translators: %d: Anzahl Monate */
+        "jp-imported" => ["success", sprintf(__("Figures of %d months taken over from Jetpack. They are under \"Months and years\".", DJS_EXTENSIONS_PLUGIN), $count)],
+        /* translators: %d: Anzahl Seiten */
+        "jp-sites" => ["success", sprintf(__("Figures taken over from Jetpack for %d sites.", DJS_EXTENSIONS_PLUGIN), $count)],
+        "jp-failed" => ["error", __("Jetpack did not deliver any figures (module \"Stats\" off or site not connected).", DJS_EXTENSIONS_PLUGIN)],
         "saved" => ["success", __("Settings saved.", DJS_EXTENSIONS_PLUGIN)],
         "erased" => ["success", __("All statistics data of this site has been deleted.", DJS_EXTENSIONS_PLUGIN)],
         "geo-loaded" => ["success", __("Country database loaded.", DJS_EXTENSIONS_PLUGIN)],
@@ -540,7 +551,16 @@ function djs_stats_settings_form(): void {
     echo '<p><button class="button button-primary" name="djs_stats_action" value="save">' . esc_html__("Save settings", DJS_EXTENSIONS_PLUGIN) . "</button> ";
     echo '<button class="button" name="djs_stats_action" value="geo">' . esc_html__("Load country database now", DJS_EXTENSIONS_PLUGIN) . "</button> ";
     echo '<button class="button button-link-delete" name="djs_stats_action" value="erase" onclick="return confirm(' . esc_attr(wp_json_encode(__("Delete all statistics data of this site? This cannot be undone.", DJS_EXTENSIONS_PLUGIN))) . ')">' . esc_html__("Delete all data", DJS_EXTENSIONS_PLUGIN) . "</button></p>";
+    if (djs_stats_jetpack_available()) {
+        echo "<h2>" . esc_html__("Take over figures from Jetpack", DJS_EXTENSIONS_PLUGIN) . "</h2>";
+        echo '<p class="description">' . esc_html(djs_stats_jetpack_import_text()) . "</p>";
+        echo '<p><button class="button" name="djs_stats_action" value="jetpack">' . esc_html__("Take over figures from Jetpack", DJS_EXTENSIONS_PLUGIN) . "</button></p>";
+    }
     echo "</form>";
+}
+
+function djs_stats_jetpack_import_text(): string {
+    return __("Stores the page views and visitors per month that Jetpack has counted so far in the monthly statistics, so that the time before these statistics has figures too. They are incomplete - Jetpack counts only visitors who consented, and there are no pages, countries or durations - and are only shown for months in which nothing was recorded here, so nothing counts twice. Can be repeated at any time.", DJS_EXTENSIONS_PLUGIN);
 }
 
 // Einstellungen > Besucherstatistik
@@ -750,13 +770,12 @@ function djs_stats_network_data(array $f): array {
     $sites = [];
     foreach (get_sites(["number" => 500, "deleted" => 0, "archived" => 0, "spam" => 0, "orderby" => "id"]) as $site) {
         $blog_id = (int) $site->blog_id;
+        // Seiten ohne eigene Statistik bleiben dabei, wenn Jetpack fuer sie Zahlen hat
         $table = djs_stats_table("visits", $blog_id);
-        if ($wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s", $wpdb->esc_like($table))) !== $table) {
-            continue;
-        }
+        $own = $wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s", $wpdb->esc_like($table))) === $table;
         $bucket = $monthly ? "DATE_FORMAT(day, '%%Y-%%m')" : "day";
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-        $rows = (array) $wpdb->get_results($wpdb->prepare("SELECT $bucket b, COUNT(*) visits, COUNT(DISTINCT hash) visitors, COALESCE(SUM(views), 0) views, COALESCE(SUM(views = 1), 0) bounces, COALESCE(SUM(seconds), 0) seconds FROM $table WHERE day BETWEEN %s AND %s GROUP BY b", $f["from"], $f["to"]), ARRAY_A);
+        $rows = !$own ? [] : (array) $wpdb->get_results($wpdb->prepare("SELECT $bucket b, COUNT(*) visits, COUNT(DISTINCT hash) visitors, COALESCE(SUM(views), 0) views, COALESCE(SUM(views = 1), 0) bounces, COALESCE(SUM(seconds), 0) seconds FROM $table WHERE day BETWEEN %s AND %s GROUP BY b", $f["from"], $f["to"]), ARRAY_A);
         $total = ["visits" => 0, "visitors" => 0, "views" => 0, "bounces" => 0, "seconds" => 0];
         $buckets = [];
         foreach ($rows as $row) {
@@ -769,6 +788,7 @@ function djs_stats_network_data(array $f): array {
             "name" => $site->domain . ($site->path !== "/" ? untrailingslashit($site->path) : ""),
             "url" => add_query_arg(["page" => "djs-stats", "range" => $f["range"]], get_admin_url($blog_id, "index.php")),
             "id" => $blog_id,
+            "own" => $own,
             "buckets" => $buckets,
         ] + $total;
     }
@@ -784,6 +804,7 @@ function djs_stats_network_data(array $f): array {
         $sites[$i]["jetpack"] = isset($jetpack[$site["id"]]) ? (int) array_sum($rows) : null;
         $sites[$i]["jetpack_buckets"] = $rows;
     }
+    $sites = array_values(array_filter($sites, static fn(array $site): bool => $site["own"] || $site["jetpack"] !== null));
     return ["sites" => $sites, "labels" => $labels, "jetpack" => (bool) $jetpack];
 }
 
@@ -824,7 +845,7 @@ function djs_stats_network_page(): void {
 
     // Alle Seiten in einem Diagramm, gestapelt. Die Farben reichen fuer acht Reihen: Seiten in
     // fester Reihenfolge (ihrer Nummer im Netzwerk), ab der achten zusammengefasst.
-    if ($sum("visits") > 0) {
+    if ($sum("visits") > 0 || $sum("jetpack") > 0) {
         $series = [];
         foreach ($sites as $i => $site) {
             $slot = count($sites) > 8 && $i >= 7 ? 7 : $i;
@@ -866,7 +887,7 @@ function djs_stats_network_page(): void {
 
     $rows = [];
     foreach ($sites as $site) {
-        $cells = [
+        $cells = !$site["own"] ? ["–", "–", "–", "–", "–", "–"] : [
             number_format_i18n($site["visitors"]), number_format_i18n($site["visits"]), number_format_i18n($site["views"]),
             $site["visits"] ? number_format_i18n($site["views"] / $site["visits"], 2) : "–",
             djs_stats_percent($site["bounces"], $site["visits"]), djs_stats_duration($site["visits"] ? $site["seconds"] / $site["visits"] : 0),
@@ -882,7 +903,7 @@ function djs_stats_network_page(): void {
         $head[] = __("Page views (Jetpack)", DJS_EXTENSIONS_PLUGIN);
     }
     echo '<div class="djs-stats__grid djs-stats__grid--single">' . djs_stats_render_table("sites", __("Sites", DJS_EXTENSIONS_PLUGIN), $head, $rows, $f, PHP_INT_MAX) . "</div>"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-    echo '<p class="description">' . esc_html__("Sites on which the statistics were never switched on are missing. Click a site for its details and filters.", DJS_EXTENSIONS_PLUGIN) . "</p>";
+    echo '<p class="description">' . esc_html__("Sites on which the statistics were never switched on show only the figures of Jetpack; sites with neither are missing. Click a site for its details and filters.", DJS_EXTENSIONS_PLUGIN) . "</p>";
     djs_stats_network_settings_link();
     echo "</div>";
 }

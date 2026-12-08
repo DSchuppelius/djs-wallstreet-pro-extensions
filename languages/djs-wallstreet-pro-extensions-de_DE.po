@@ -1157,3 +1157,49 @@ msgstr "Statistik für die Seiten ein- oder ausschalten"
 #: functions/basic/stats-admin.php
 msgid "Page views of all sites"
 msgstr "Seitenaufrufe aller Seiten"
+
+#: functions/basic/stats-jetpack.php
+msgid "partly taken over from Jetpack"
+msgstr "teilweise aus Jetpack übernommen"
+
+#: functions/basic/stats-jetpack.php
+msgid "taken over from Jetpack"
+msgstr "aus Jetpack übernommen"
+
+#: functions/basic/stats-jetpack.php
+msgid "* according to Jetpack - nothing recorded or taken over here for this period; not part of the sum \"All sites\"."
+msgstr "* laut Jetpack - für diesen Zeitraum wurde hier nichts erfasst oder übernommen; nicht in der Summe „Alle Seiten“ enthalten."
+
+#: functions/basic/stats-jetpack.php
+msgid "Sites on which the statistics were never switched on show only the figures of Jetpack; sites with neither are missing. Click a site for its details and filters."
+msgstr "Seiten, auf denen die Statistik nie eingeschaltet war, zeigen nur die Zahlen von Jetpack; Seiten ohne beides fehlen. Ein Klick auf eine Seite zeigt ihre Einzelheiten und Filter."
+
+#: functions/basic/stats-jetpack.php
+#, php-format
+msgid "Figures of %d months taken over from Jetpack. They are under \"Months and years\"."
+msgstr "Zahlen von %d Monaten aus Jetpack übernommen. Sie stehen unter „Monate und Jahre“."
+
+#: functions/basic/stats-jetpack.php
+#, php-format
+msgid "Figures taken over from Jetpack for %d sites."
+msgstr "Zahlen aus Jetpack für %d Seiten übernommen."
+
+#: functions/basic/stats-jetpack.php
+msgid "Jetpack did not deliver any figures (module \"Stats\" off or site not connected)."
+msgstr "Jetpack hat keine Zahlen geliefert (Modul „Statistiken“ aus oder Seite nicht verbunden)."
+
+#: functions/basic/stats-jetpack.php
+msgid "Take over figures from Jetpack"
+msgstr "Zahlen aus Jetpack übernehmen"
+
+#: functions/basic/stats-jetpack.php
+msgid "Stores the page views and visitors per month that Jetpack has counted so far in the monthly statistics, so that the time before these statistics has figures too. They are incomplete - Jetpack counts only visitors who consented, and there are no pages, countries or durations - and are only shown for months in which nothing was recorded here, so nothing counts twice. Can be repeated at any time."
+msgstr "Speichert die Seitenaufrufe und Besucher je Monat, die Jetpack bisher gezählt hat, in der Monatsstatistik, damit auch die Zeit vor dieser Statistik Zahlen hat. Sie sind unvollständig - Jetpack zählt nur Besucher, die zugestimmt haben, und es gibt keine Seiten, Länder oder Verweildauer - und werden nur für Monate gezeigt, in denen hier nichts erfasst wurde; so zählt nichts doppelt. Lässt sich jederzeit wiederholen."
+
+#: functions/basic/stats-jetpack.php
+msgid "Here for all sites of the network at once, including those on which these statistics are switched off."
+msgstr "Hier für alle Seiten des Netzwerks auf einmal, auch für die, auf denen diese Statistik ausgeschaltet ist."
+
+#: functions/basic/stats-jetpack.php
+msgid "Take over figures from Jetpack for all sites"
+msgstr "Zahlen aus Jetpack für alle Seiten übernehmen"

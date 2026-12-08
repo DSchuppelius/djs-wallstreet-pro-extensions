@@ -41,6 +41,17 @@ function djs_stats_network_settings_save(): void {
     if (!isset($_POST["djs_stats_network"]) || !current_user_can("manage_network_options") || !check_admin_referer("djs_stats_network_settings")) {
         return;
     }
+    // Jetpack-Zahlen aller Seiten uebernehmen - jede Seite mit ihrer eigenen Verbindung
+    if (isset($_POST["djs_stats_jetpack"])) {
+        $count = 0;
+        foreach (djs_stats_network_sites() as $site) {
+            switch_to_blog((int) $site->blog_id);
+            $count += djs_stats_jetpack_import() >= 0 ? 1 : 0;
+            restore_current_blog();
+        }
+        wp_safe_redirect(add_query_arg(["djs_notice" => $count ? "jp-sites" : "jp-failed", "djs_n" => $count], djs_stats_network_settings_url()));
+        exit;
+    }
     $enabled = array_map("absint", (array) wp_unslash($_POST["sites"] ?? []));
     $shared = !empty($_POST["shared"]);
     $geo = false;
@@ -100,5 +111,10 @@ function djs_stats_network_settings_page(): void {
     echo '<p><label>' . esc_html__("Delete visits after", DJS_EXTENSIONS_PLUGIN) . ' <input type="number" name="retention" min="7" max="3650" class="small-text" value="' . esc_attr((string) $main["retention"]) . '"> ' . esc_html__("days", DJS_EXTENSIONS_PLUGIN) . "</label></p>";
     echo '<p><button class="button button-primary">' . esc_html__("Save settings", DJS_EXTENSIONS_PLUGIN) . "</button> ";
     echo '<a class="button" href="' . esc_url(network_admin_url("index.php?page=djs-stats-network")) . '">' . esc_html__("To the evaluation", DJS_EXTENSIONS_PLUGIN) . "</a></p>";
+    if (class_exists("Automattic\\Jetpack\\Stats\\WPCOM_Stats")) {
+        echo "<h2>" . esc_html__("Take over figures from Jetpack", DJS_EXTENSIONS_PLUGIN) . "</h2>";
+        echo '<p class="description">' . esc_html(djs_stats_jetpack_import_text()) . " " . esc_html__("Here for all sites of the network at once, including those on which these statistics are switched off.", DJS_EXTENSIONS_PLUGIN) . "</p>";
+        echo '<p><button class="button" name="djs_stats_jetpack" value="1">' . esc_html__("Take over figures from Jetpack for all sites", DJS_EXTENSIONS_PLUGIN) . "</button></p>";
+    }
     echo "</form></div>";
 }

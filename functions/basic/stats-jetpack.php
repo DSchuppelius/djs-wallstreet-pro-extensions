@@ -84,6 +84,34 @@ function djs_stats_jetpack_network(array $blog_ids, string $unit, int $quantity,
     return $views;
 }
 
+// Uebernimmt die Monatswerte von Jetpack (Aufrufe und Besucher) dauerhaft in die Monatsstatistik
+// der aktuellen Seite - als eigene Zeilen (dim "jetpack"), getrennt von den selbst erfassten.
+// Gezeigt werden sie nur fuer Monate, in denen die eigene Statistik nichts erfasst hat
+// (djs_stats_month_totals): So bekommt die Zeit davor Werte, ohne dass etwas doppelt zaehlt.
+// Mehr als Aufrufe und Besucher je Monat gibt es dafuer nicht (keine Seiten, Laender, Dauer).
+// Rueckgabe: Zahl der uebernommenen Monate, -1 wenn Jetpack nichts liefert.
+function djs_stats_jetpack_import(): int {
+    global $wpdb;
+    $rows = [];
+    // so weit zurueck, wie WordPress.com mitmacht
+    foreach ([240, 120, 36] as $months) {
+        $rows = array_filter(djs_stats_jetpack_visits("month", $months, wp_date("Y-m-d")), static fn(array $row): bool => $row["views"] > 0);
+        if ($rows) {
+            break;
+        }
+    }
+    if (!$rows) {
+        return -1;
+    }
+    if (get_option(DJS_STATS_DB_OPTION) !== DJS_STATS_DB) {
+        djs_stats_install();
+    }
+    foreach ($rows as $month => $row) {
+        $wpdb->replace(djs_stats_table("months"), ["month" => (string) $month, "dim" => "jetpack", "k" => "", "visits" => 0, "visitors" => $row["visitors"], "views" => $row["views"], "bounces" => 0, "seconds" => 0]);
+    }
+    return count($rows);
+}
+
 function djs_stats_jetpack_note(): string {
     return '<p class="description">' . esc_html__("Jetpack counts only visitors who consented and is shown for comparison - its figures are not added to the ones recorded here.", DJS_EXTENSIONS_PLUGIN) . "</p>";
 }

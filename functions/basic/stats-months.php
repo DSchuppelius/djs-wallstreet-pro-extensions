@@ -59,7 +59,8 @@ function djs_stats_rollup_month(string $month, bool $final = false): void {
     foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT p.path k, COUNT(*) views, COUNT(DISTINCT p.visit_id) visits, COALESCE(SUM(p.seconds), 0) seconds FROM $views p JOIN $visits v ON v.id = p.visit_id WHERE v.day BETWEEN %s AND %s AND p.kind <> '404' GROUP BY k ORDER BY views DESC, k LIMIT %d", $from, $to, DJS_STATS_MONTH_PAGES), ARRAY_A) as $row) {
         $rows[] = ["page", (string) $row["k"], $row];
     }
-    $wpdb->query($wpdb->prepare("DELETE FROM $months WHERE month = %s", $month));
+    // aus Jetpack uebernommene Werte (stats-jetpack.php) bleiben stehen
+    $wpdb->query($wpdb->prepare("DELETE FROM $months WHERE month = %s AND dim <> 'jetpack'", $month));
     foreach ($rows as [$dim, $key, $row]) {
         $wpdb->insert($months, [
             "month" => $month, "dim" => $dim, "k" => $key, "visits" => (int) $row["visits"], "visitors" => (int) ($row["visitors"] ?? 0),
@@ -97,12 +98,24 @@ function djs_stats_rollup(int $fresh = 0): void {
     }
 }
 
-// Zeitabschnitte mit ihren Summen, neueste zuerst: [Abschnitt => visits, visitors, views, bounces, seconds].
+// Zeitabschnitte mit ihren Summen, neueste zuerst:
+// [Abschnitt => visits, visitors, views, bounces, seconds, own_views, imported].
+// Aus Jetpack uebernommene Monate zaehlen nur, wo es keine eigene Zusammenfassung gibt - sie
+// liefern Aufrufe und Besucher; visits, bounces, seconds und own_views sind nur selbst Erfasstes,
+// imported ist die Zahl der uebernommenen Monate im Abschnitt.
 // $years: Jahre statt Monate. $blog_id: Seite des Netzwerks.
 function djs_stats_month_totals(bool $years, ?int $blog_id = null): array {
     global $wpdb;
-    $period = $years ? "LEFT(month, 4)" : "month";
-    $rows = $wpdb->get_results("SELECT $period period, SUM(visits) visits, SUM(visitors) visitors, SUM(views) views, SUM(bounces) bounces, SUM(seconds) seconds FROM " . djs_stats_table("months", $blog_id) . " WHERE dim = 'total' GROUP BY period ORDER BY period DESC", ARRAY_A);
+    $table = djs_stats_table("months", $blog_id);
+    $period = $years ? "LEFT(m.month, 4)" : "m.month";
+    $rows = $wpdb->get_results(
+        "SELECT $period period, SUM(IF(m.dim = 'total', m.visits, 0)) visits, SUM(m.visitors) visitors, SUM(m.views) views,"
+        . " SUM(IF(m.dim = 'total', m.bounces, 0)) bounces, SUM(IF(m.dim = 'total', m.seconds, 0)) seconds,"
+        . " SUM(IF(m.dim = 'total', m.views, 0)) own_views, SUM(m.dim = 'jetpack') imported"
+        . " FROM $table m WHERE m.dim = 'total' OR (m.dim = 'jetpack' AND NOT EXISTS (SELECT 1 FROM $table t WHERE t.month = m.month AND t.dim = 'total'))"
+        . " GROUP BY period ORDER BY period DESC",
+        ARRAY_A
+    );
     $totals = [];
     foreach ((array) $rows as $row) {
         $totals[(string) $row["period"]] = array_map("intval", array_slice($row, 1));
@@ -155,7 +168,7 @@ function djs_stats_months_page(): void {
         djs_stats_jetpack_visits($years ? "year" : "month", $years ? 15 : 36, wp_date("Y-m-d")),
         static fn(array $row): bool => $row["views"] > 0
     );
-    $empty = ["visits" => 0, "visitors" => 0, "views" => 0, "bounces" => 0, "seconds" => 0];
+    $empty = ["visits" => 0, "visitors" => 0, "views" => 0, "bounces" => 0, "seconds" => 0, "own_views" => 0, "imported" => 0];
     foreach (array_keys($jetpack) as $period) {
         $totals[(string) $period] = $totals[(string) $period] ?? $empty;
     }
@@ -189,20 +202,32 @@ function djs_stats_months_page(): void {
     $oldest = wp_date("Y-m-d", time() - $settings["retention"] * DAY_IN_SECONDS);
     foreach ($totals as $period => $t) {
         $period = (string) $period;
-        // Abschnitte, die nur Jetpack kennt: ohne eigene Zahlen und ohne Auswertungen
+        // Abschnitte ohne selbst Erfasstes: aus Jetpack uebernommen (nur Besucher und Aufrufe)
+        // oder nur aus dem Vergleich bekannt - ohne Auswertungen
         $own = $t["visits"] > 0;
-        $cells = $own ? [
-            number_format_i18n($t["visitors"]), number_format_i18n($t["visits"]), number_format_i18n($t["views"]),
-            number_format_i18n($t["views"] / $t["visits"], 2), djs_stats_percent($t["bounces"], $t["visits"]),
-            djs_stats_duration($t["seconds"] / $t["visits"]),
-        ] : ["–", "–", "–", "–", "–", "–"];
+        $hint = "";
+        if ($t["imported"] > 0) {
+            $hint = $own ? __("partly taken over from Jetpack", DJS_EXTENSIONS_PLUGIN) : __("taken over from Jetpack", DJS_EXTENSIONS_PLUGIN);
+        }
+        if ($own) {
+            $cells = [
+                number_format_i18n($t["visitors"]), number_format_i18n($t["visits"]), number_format_i18n($t["views"]),
+                number_format_i18n($t["own_views"] / $t["visits"], 2), djs_stats_percent($t["bounces"], $t["visits"]),
+                djs_stats_duration($t["seconds"] / $t["visits"]),
+            ];
+        } elseif ($t["imported"] > 0) {
+            $cells = [number_format_i18n($t["visitors"]), "–", number_format_i18n($t["views"]), "–", "–", "–"];
+        } else {
+            $cells = ["–", "–", "–", "–", "–", "–"];
+        }
         if ($jetpack) {
             $cells[] = isset($jetpack[$period]) ? number_format_i18n($jetpack[$period]["views"]) : "–";
         }
         $rows[] = [
             "label" => djs_stats_period_label($period),
+            "hint" => $hint,
             "url" => $own ? add_query_arg(["by" => $years ? "year" : "month", "period" => $period], $base) . "#djs-stats-period" : "",
-            "n" => $t["visits"],
+            "n" => $t["views"],
             "cells" => $cells,
         ];
     }
@@ -266,29 +291,30 @@ function djs_stats_network_months(): void {
     $periods = [];
     foreach (get_sites(["number" => 500, "deleted" => 0, "archived" => 0, "spam" => 0, "orderby" => "id"]) as $site) {
         $blog_id = (int) $site->blog_id;
+        // Seiten ohne eigene Statistik bleiben dabei, wenn Jetpack fuer sie Zahlen hat
         $table = djs_stats_table("months", $blog_id);
-        if ($wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s", $wpdb->esc_like($table))) !== $table) {
-            continue;
-        }
-        $totals = djs_stats_month_totals($years, $blog_id);
-        $sites[] = [
+        $totals = $wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s", $wpdb->esc_like($table))) === $table ? djs_stats_month_totals($years, $blog_id) : [];
+        $sites[$blog_id] = [
             "name" => $site->domain . ($site->path !== "/" ? untrailingslashit($site->path) : ""),
             "url" => add_query_arg(["page" => "djs-stats", "view" => "months", "by" => $years ? "year" : "month"], get_admin_url($blog_id, "index.php")),
             "id" => $blog_id,
             "totals" => $totals,
+            "jetpack" => [],
         ];
         $periods += array_fill_keys(array_keys($totals), true);
     }
     // Vergleich mit Jetpack: Summe der Seiten je Abschnitt, auch fuer die Zeit vor der eigenen Statistik
     $jetpack = [];
-    foreach (djs_stats_jetpack_network(array_column($sites, "id"), $years ? "year" : "month", $years ? 15 : 36, wp_date("Y-m-d")) as $rows) {
+    foreach (djs_stats_jetpack_network(array_keys($sites), $years ? "year" : "month", $years ? 15 : 36, wp_date("Y-m-d")) as $blog_id => $rows) {
         foreach ($rows as $period => $views) {
             if ($views > 0) {
+                $sites[$blog_id]["jetpack"][(string) $period] = $views;
                 $jetpack[(string) $period] = ($jetpack[(string) $period] ?? 0) + $views;
                 $periods[(string) $period] = true;
             }
         }
     }
+    $sites = array_values(array_filter($sites, static fn(array $site): bool => $site["totals"] || $site["jetpack"]));
     if (!$periods) {
         echo "<p>" . esc_html__("No data yet.", DJS_EXTENSIONS_PLUGIN) . "</p>";
         return;
@@ -330,6 +356,7 @@ function djs_stats_network_months(): void {
     if ($jetpack) {
         $head[] = __("Page views (Jetpack)", DJS_EXTENSIONS_PLUGIN);
     }
+    $starred = false;
     $rows = [];
     foreach (array_keys($periods) as $period) {
         $period = (string) $period;
@@ -338,7 +365,13 @@ function djs_stats_network_months(): void {
         foreach ($sites as $site) {
             $views = (int) ($site["totals"][$period]["views"] ?? 0);
             $sum += $views;
-            $cells[] = number_format_i18n($views);
+            // ohne eigene Zahl: die von Jetpack, gekennzeichnet und nicht in der Summe
+            if ($views === 0 && isset($site["jetpack"][$period])) {
+                $cells[] = number_format_i18n($site["jetpack"][$period]) . " *";
+                $starred = true;
+            } else {
+                $cells[] = number_format_i18n($views);
+            }
         }
         $cells[] = number_format_i18n($sum);
         if ($jetpack) {
@@ -347,6 +380,9 @@ function djs_stats_network_months(): void {
         $rows[] = ["label" => djs_stats_period_label($period), "n" => $sum, "cells" => $cells];
     }
     echo '<div class="djs-stats__grid djs-stats__grid--single">' . djs_stats_render_table("periods", __("Page views", DJS_EXTENSIONS_PLUGIN), $head, $rows, [], PHP_INT_MAX) . "</div>"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+    if ($starred) {
+        echo '<p class="description">' . esc_html__("* according to Jetpack - nothing recorded or taken over here for this period; not part of the sum \"All sites\".", DJS_EXTENSIONS_PLUGIN) . "</p>";
+    }
     echo '<p class="description">';
     foreach ($sites as $site) {
         echo '<a href="' . esc_url($site["url"]) . '">' . esc_html($site["name"]) . "</a> &nbsp; ";

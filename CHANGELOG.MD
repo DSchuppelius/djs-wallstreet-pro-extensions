@@ -1,5 +1,17 @@
 ### Versionhistory
 
+#### Version 1.14.0:
+    1. Visitor statistics: take over figures from Jetpack (Settings > Visitor statistics, for
+       all sites at once in the network administration). Stores the page views and visitors per
+       month counted by Jetpack in the monthly statistics, as far back as WordPress.com
+       delivers them - so the time before the own statistics has figures. They are incomplete
+       (only visitors who consented; no pages, countries, durations), are marked "taken over
+       from Jetpack" and only count for months in which nothing was recorded here, so nothing
+       counts twice. Can be repeated at any time
+    2. Network view: sites that only have Jetpack are listed too - with Jetpack's page views
+       and dashes for everything else; in "Months and years" their Jetpack figures are marked
+       with * and not part of the sum until they are taken over
+
 #### Version 1.13.0:
     1. Visitor statistics, network view: the page views counted by Jetpack for comparison - as
        a line over the stacked bars (sum of the sites shown), as a tile and as a column per site,
