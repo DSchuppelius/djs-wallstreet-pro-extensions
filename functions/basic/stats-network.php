@@ -46,16 +46,22 @@ function djs_stats_network_settings_save(): void {
         djs_stats_jetpack_job_start(array_map(static fn($site): int => (int) $site->blog_id, djs_stats_network_sites()), djs_stats_network_settings_url(), true);
     }
     $enabled = array_map("absint", (array) wp_unslash($_POST["sites"] ?? []));
-    $shared = !empty($_POST["shared"]);
+    $retention = max(7, min(3650, absint($_POST["retention"] ?? 400)));
+    $dnt = !empty($_POST["dnt"]);
+    $with_geo = !empty($_POST["geo"]);
+    // Gemeinsame Werte gelten mit dem Haken - und auch ohne ihn, sobald einer von ihnen gegenueber
+    // der Anzeige geaendert wurde: sonst ginge eine eingetragene Frist stillschweigend verloren.
+    $shown = (string) wp_unslash($_POST["shown"] ?? "");
+    $shared = !empty($_POST["shared"]) || ($shown !== "" && $shown !== $retention . "|" . (int) $dnt . "|" . (int) $with_geo);
     $geo = false;
     foreach (djs_stats_network_sites() as $site) {
         $blog_id = (int) $site->blog_id;
         $settings = djs_stats_settings($blog_id);
         $settings["enabled"] = in_array($blog_id, $enabled, true);
         if ($shared) {
-            $settings["retention"] = max(7, min(3650, absint($_POST["retention"] ?? 400)));
-            $settings["dnt"] = !empty($_POST["dnt"]);
-            $settings["geo"] = !empty($_POST["geo"]);
+            $settings["retention"] = $retention;
+            $settings["dnt"] = $dnt;
+            $settings["geo"] = $with_geo;
         }
         $geo = $geo || ($settings["enabled"] && $settings["geo"]);
         update_blog_option($blog_id, DJS_STATS_OPTION, $settings);
@@ -98,10 +104,11 @@ function djs_stats_network_settings_page(): void {
     // gemeinsame Werte - Vorgabe sind die der Hauptseite
     $main = djs_stats_settings(get_main_site_id());
     echo "<h2>" . esc_html__("The same settings for all sites", DJS_EXTENSIONS_PLUGIN) . "</h2>";
+    echo '<input type="hidden" name="shown" value="' . esc_attr($main["retention"] . "|" . (int) $main["dnt"] . "|" . (int) $main["geo"]) . '">';
     echo '<p><label><input type="checkbox" name="shared" value="1"> ' . esc_html__("Apply the following settings to all sites (otherwise each site keeps its own)", DJS_EXTENSIONS_PLUGIN) . "</label></p>";
-    echo '<p><label><input type="checkbox" name="dnt" value="1"' . checked($main["dnt"], true, false) . "> " . esc_html__("Do not record browsers that send \"Do Not Track\" or \"Global Privacy Control\"", DJS_EXTENSIONS_PLUGIN) . "</label></p>";
-    echo '<p><label><input type="checkbox" name="geo" value="1"' . checked($main["geo"], true, false) . "> " . esc_html__("Determine the visitor's country", DJS_EXTENSIONS_PLUGIN) . "</label></p>";
-    echo '<p><label>' . esc_html__("Delete visits after", DJS_EXTENSIONS_PLUGIN) . ' <input type="number" name="retention" min="7" max="3650" class="small-text" value="' . esc_attr((string) $main["retention"]) . '"> ' . esc_html__("days", DJS_EXTENSIONS_PLUGIN) . "</label></p>";
+    echo '<p><label><input type="checkbox" name="dnt" value="1" onchange="this.form.elements.shared.checked = true"' . checked($main["dnt"], true, false) . "> " . esc_html__("Do not record browsers that send \"Do Not Track\" or \"Global Privacy Control\"", DJS_EXTENSIONS_PLUGIN) . "</label></p>";
+    echo '<p><label><input type="checkbox" name="geo" value="1" onchange="this.form.elements.shared.checked = true"' . checked($main["geo"], true, false) . "> " . esc_html__("Determine the visitor's country", DJS_EXTENSIONS_PLUGIN) . "</label></p>";
+    echo '<p><label>' . esc_html__("Delete visits after", DJS_EXTENSIONS_PLUGIN) . ' <input type="number" name="retention" min="7" max="3650" class="small-text" onchange="this.form.elements.shared.checked = true" oninput="this.form.elements.shared.checked = true" value="' . esc_attr((string) $main["retention"]) . '"> ' . esc_html__("days", DJS_EXTENSIONS_PLUGIN) . "</label></p>";
     echo '<p><button class="button button-primary">' . esc_html__("Save settings", DJS_EXTENSIONS_PLUGIN) . "</button> ";
     echo '<a class="button" href="' . esc_url(network_admin_url("index.php?page=djs-stats-network")) . '">' . esc_html__("To the evaluation", DJS_EXTENSIONS_PLUGIN) . "</a></p>";
     if (class_exists("Automattic\\Jetpack\\Stats\\WPCOM_Stats")) {
