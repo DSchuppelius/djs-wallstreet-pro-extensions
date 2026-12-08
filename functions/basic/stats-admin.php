@@ -348,9 +348,7 @@ function djs_stats_admin_load(): void {
                 $notice = djs_stats_geo_update(true) === "" ? "saved" : "geo-failed";
             }
         } elseif ($action === "jetpack") {
-            $count = djs_stats_jetpack_import();
-            wp_safe_redirect(add_query_arg(["djs_notice" => $count < 0 ? "jp-failed" : "jp-imported", "djs_n" => max(0, $count)], djs_stats_settings_url()));
-            exit;
+            djs_stats_jetpack_job_start([get_current_blog_id()], djs_stats_settings_url(), false);
         } elseif ($action === "geo") {
             $notice = djs_stats_geo_update(true) === "" ? "geo-loaded" : "geo-failed";
         } elseif ($action === "erase" && get_option(DJS_STATS_DB_OPTION) === DJS_STATS_DB) {
@@ -560,7 +558,7 @@ function djs_stats_settings_form(): void {
 }
 
 function djs_stats_jetpack_import_text(): string {
-    return __("Stores the page views and visitors per month that Jetpack has counted so far in the monthly statistics, so that the time before these statistics has figures too. They are incomplete - Jetpack counts only visitors who consented, and there are no pages, countries or durations - and are only shown for months in which nothing was recorded here, so nothing counts twice. Can be repeated at any time.", DJS_EXTENSIONS_PLUGIN);
+    return __("Stores the page views and visitors per month that Jetpack has counted so far in the monthly statistics, so that the time before these statistics has figures too - and, as far as Jetpack still has them, the page views per page, referring website, country and search term. They are incomplete - Jetpack counts only visitors who consented, and there are no visits or durations. The monthly totals only count for months in which nothing was recorded here, so nothing counts twice. Can be repeated at any time and may take a few minutes.", DJS_EXTENSIONS_PLUGIN);
 }
 
 // Einstellungen > Besucherstatistik

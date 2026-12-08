@@ -1,5 +1,14 @@
 ### Versionhistory
 
+#### Version 1.15.0:
+    1. Visitor statistics: taking over from Jetpack now also stores the page views per page,
+       referring website, country and search term for every month Jetpack still has them for
+       (a few years back; the monthly totals reach further). Shown under "Months and years"
+       in own tables "According to Jetpack" for the chosen month or year - also for periods
+       that were only taken over - and never added to the own figures
+    2. The takeover runs in steps (one site and one period per request) with a progress page,
+       so that a network with many sites does not run into a time limit of the server
+
 #### Version 1.14.1:
     1. Visitor statistics, months and years: in the month in which the own recording started,
        the page views and visitors taken over from Jetpack apply as long as they are higher

@@ -60,7 +60,7 @@ function djs_stats_rollup_month(string $month, bool $final = false): void {
         $rows[] = ["page", (string) $row["k"], $row];
     }
     // aus Jetpack uebernommene Werte (stats-jetpack.php) bleiben stehen
-    $wpdb->query($wpdb->prepare("DELETE FROM $months WHERE month = %s AND dim <> 'jetpack'", $month));
+    $wpdb->query($wpdb->prepare("DELETE FROM $months WHERE month = %s AND dim <> 'jetpack' AND dim NOT LIKE 'jp-%%'", $month));
     foreach ($rows as [$dim, $key, $row]) {
         $wpdb->insert($months, [
             "month" => $month, "dim" => $dim, "k" => $key, "visits" => (int) $row["visits"], "visitors" => (int) ($row["visitors"] ?? 0),
@@ -150,7 +150,7 @@ function djs_stats_month_totals(bool $years, ?int $blog_id = null): array {
 // Eintraege einer Auswertung ueber einen Abschnitt ("" = alles, "JJJJ" oder "JJJJ-MM")
 function djs_stats_month_rows(string $dim, string $period, int $limit): array {
     global $wpdb;
-    $order = $dim === "page" ? "views" : "visits";
+    $order = $dim === "page" || strncmp($dim, "jp-", 3) === 0 ? "views" : "visits";
     return (array) $wpdb->get_results($wpdb->prepare("SELECT k, SUM(visits) visits, SUM(views) views, SUM(bounces) bounces, SUM(seconds) seconds FROM " . djs_stats_table("months") . " WHERE dim = %s AND month LIKE %s GROUP BY k ORDER BY $order DESC, k LIMIT %d", $dim, $wpdb->esc_like($period) . "%", $limit), ARRAY_A);
 }
 
@@ -250,7 +250,7 @@ function djs_stats_months_page(): void {
         $rows[] = [
             "label" => djs_stats_period_label($period),
             "hint" => $hint,
-            "url" => $own ? add_query_arg(["by" => $years ? "year" : "month", "period" => $period], $base) . "#djs-stats-period" : "",
+            "url" => $own || $t["imported"] > 0 ? add_query_arg(["by" => $years ? "year" : "month", "period" => $period], $base) . "#djs-stats-period" : "",
             "n" => $t["views"],
             "cells" => $cells,
         ];
@@ -303,6 +303,34 @@ function djs_stats_months_page(): void {
         echo djs_stats_render_table("m-" . $dim, $title, $head, $rows, $more, $limit); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
     }
     echo "</div>";
+
+    // Aus Jetpack uebernommene Einzelheiten (stats-jetpack.php) - eigene Tabellen, nie addiert
+    $titles = [
+        "jp-page" => [__("Pages (Jetpack)", DJS_EXTENSIONS_PLUGIN), __("Page", DJS_EXTENSIONS_PLUGIN)],
+        "jp-ref" => [__("Referring websites (Jetpack)", DJS_EXTENSIONS_PLUGIN), $names["ref"]],
+        "jp-country" => [__("Countries (Jetpack)", DJS_EXTENSIONS_PLUGIN), $names["country"]],
+        "jp-search" => [__("Search terms (Jetpack)", DJS_EXTENSIONS_PLUGIN), __("Search term", DJS_EXTENSIONS_PLUGIN)],
+    ];
+    $tables = "";
+    foreach ($titles as $dim => [$title, $column]) {
+        $limit = djs_stats_limit("m-" . $dim);
+        $rows = [];
+        foreach (djs_stats_month_rows($dim, $period, $limit) as $row) {
+            $rows[] = [
+                "label" => $dim === "jp-country" ? djs_stats_label("country", (string) $row["k"]) : (string) $row["k"],
+                "n" => (int) $row["views"],
+                "cells" => [number_format_i18n((int) $row["views"])],
+            ];
+        }
+        if ($rows) {
+            $more = ["page" => "djs-stats", "view" => "months", "by" => $years ? "year" : "month", "period" => $period === "" ? null : $period];
+            $tables .= djs_stats_render_table("m-" . $dim, $title, [$column, __("Views", DJS_EXTENSIONS_PLUGIN)], $rows, $more, $limit);
+        }
+    }
+    if ($tables !== "") {
+        echo "<h2>" . esc_html__("According to Jetpack", DJS_EXTENSIONS_PLUGIN) . '</h2><p class="description">' . esc_html__("Taken over from Jetpack: page views of the visitors who consented, per page, referring website, country and search term. Jetpack keeps these details for a few years only; they are not added to the figures above.", DJS_EXTENSIONS_PLUGIN) . "</p>";
+        echo '<div class="djs-stats__grid">' . $tables . "</div>"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+    }
 }
 
 // Netzwerk: Monate bzw. Jahre aller Seiten, gestapelt

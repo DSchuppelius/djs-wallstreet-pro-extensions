@@ -43,14 +43,7 @@ function djs_stats_network_settings_save(): void {
     }
     // Jetpack-Zahlen aller Seiten uebernehmen - jede Seite mit ihrer eigenen Verbindung
     if (isset($_POST["djs_stats_jetpack"])) {
-        $count = 0;
-        foreach (djs_stats_network_sites() as $site) {
-            switch_to_blog((int) $site->blog_id);
-            $count += djs_stats_jetpack_import() >= 0 ? 1 : 0;
-            restore_current_blog();
-        }
-        wp_safe_redirect(add_query_arg(["djs_notice" => $count ? "jp-sites" : "jp-failed", "djs_n" => $count], djs_stats_network_settings_url()));
-        exit;
+        djs_stats_jetpack_job_start(array_map(static fn($site): int => (int) $site->blog_id, djs_stats_network_sites()), djs_stats_network_settings_url(), true);
     }
     $enabled = array_map("absint", (array) wp_unslash($_POST["sites"] ?? []));
     $shared = !empty($_POST["shared"]);

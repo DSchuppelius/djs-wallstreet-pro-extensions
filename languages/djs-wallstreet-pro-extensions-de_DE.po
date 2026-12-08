@@ -1193,8 +1193,8 @@ msgid "Take over figures from Jetpack"
 msgstr "Zahlen aus Jetpack übernehmen"
 
 #: functions/basic/stats-jetpack.php
-msgid "Stores the page views and visitors per month that Jetpack has counted so far in the monthly statistics, so that the time before these statistics has figures too. They are incomplete - Jetpack counts only visitors who consented, and there are no pages, countries or durations - and are only shown for months in which nothing was recorded here, so nothing counts twice. Can be repeated at any time."
-msgstr "Speichert die Seitenaufrufe und Besucher je Monat, die Jetpack bisher gezählt hat, in der Monatsstatistik, damit auch die Zeit vor dieser Statistik Zahlen hat. Sie sind unvollständig - Jetpack zählt nur Besucher, die zugestimmt haben, und es gibt keine Seiten, Länder oder Verweildauer - und werden nur für Monate gezeigt, in denen hier nichts erfasst wurde; so zählt nichts doppelt. Lässt sich jederzeit wiederholen."
+msgid "Stores the page views and visitors per month that Jetpack has counted so far in the monthly statistics, so that the time before these statistics has figures too - and, as far as Jetpack still has them, the page views per page, referring website, country and search term. They are incomplete - Jetpack counts only visitors who consented, and there are no visits or durations. The monthly totals only count for months in which nothing was recorded here, so nothing counts twice. Can be repeated at any time and may take a few minutes."
+msgstr "Speichert die Seitenaufrufe und Besucher je Monat, die Jetpack bisher gezählt hat, in der Monatsstatistik, damit auch die Zeit vor dieser Statistik Zahlen hat - und, soweit Jetpack sie noch hat, die Seitenaufrufe je Seite, verweisender Website, Land und Suchbegriff. Sie sind unvollständig - Jetpack zählt nur Besucher, die zugestimmt haben, und es gibt keine Besuche oder Verweildauer. Die Monatssummen zählen nur für Monate, in denen hier nichts erfasst wurde; so zählt nichts doppelt. Lässt sich jederzeit wiederholen und kann ein paar Minuten dauern."
 
 #: functions/basic/stats-jetpack.php
 msgid "Here for all sites of the network at once, including those on which these statistics are switched off."
@@ -1203,3 +1203,39 @@ msgstr "Hier für alle Seiten des Netzwerks auf einmal, auch für die, auf denen
 #: functions/basic/stats-jetpack.php
 msgid "Take over figures from Jetpack for all sites"
 msgstr "Zahlen aus Jetpack für alle Seiten übernehmen"
+
+#: functions/basic/stats-jetpack.php
+msgid "According to Jetpack"
+msgstr "Laut Jetpack"
+
+#: functions/basic/stats-jetpack.php
+msgid "Taken over from Jetpack: page views of the visitors who consented, per page, referring website, country and search term. Jetpack keeps these details for a few years only; they are not added to the figures above."
+msgstr "Aus Jetpack übernommen: Seitenaufrufe der Besucher, die zugestimmt haben, je Seite, verweisender Website, Land und Suchbegriff. Jetpack bewahrt diese Einzelheiten nur einige Jahre auf; sie werden nicht zu den Zahlen oben addiert."
+
+#: functions/basic/stats-jetpack.php
+msgid "Pages (Jetpack)"
+msgstr "Seiten (Jetpack)"
+
+#: functions/basic/stats-jetpack.php
+msgid "Referring websites (Jetpack)"
+msgstr "Verweisende Websites (Jetpack)"
+
+#: functions/basic/stats-jetpack.php
+msgid "Countries (Jetpack)"
+msgstr "Länder (Jetpack)"
+
+#: functions/basic/stats-jetpack.php
+msgid "Search terms (Jetpack)"
+msgstr "Suchbegriffe (Jetpack)"
+
+#: functions/basic/stats-jetpack.php
+msgid "Taking over figures from Jetpack"
+msgstr "Zahlen aus Jetpack werden übernommen"
+
+#: functions/basic/stats-jetpack.php
+msgid "Site %1$d of %2$d: %3$s"
+msgstr "Seite %1$d von %2$d: %3$s"
+
+#: functions/basic/stats-jetpack.php
+msgid "Please leave this page open - it continues by itself."
+msgstr "Bitte diese Seite offen lassen - es geht von selbst weiter."
