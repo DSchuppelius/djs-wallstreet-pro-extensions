@@ -305,6 +305,14 @@ function djs_stats_months_page(): void {
     echo "</div>";
 
     // Aus Jetpack uebernommene Einzelheiten (stats-jetpack.php) - eigene Tabellen, nie addiert
+    $more = ["page" => "djs-stats", "view" => "months", "by" => $years ? "year" : "month", "period" => $period === "" ? null : $period];
+    djs_stats_jetpack_tables(static fn(string $dim, int $limit): array => array_column(djs_stats_month_rows($dim, $period, $limit), "views", "k"), $more);
+}
+
+// Tabellen "Laut Jetpack": Seiten, Verweise, Laender und Suchbegriffe eines Abschnitts.
+// $rows(Auswertung, Hoechstzahl) liefert [Schluessel => Aufrufe], $more die Adresse fuer "Alle anzeigen".
+function djs_stats_jetpack_tables(callable $rows, array $more): void {
+    $names = djs_stats_filter_names();
     $titles = [
         "jp-page" => [__("Pages (Jetpack)", DJS_EXTENSIONS_PLUGIN), __("Page", DJS_EXTENSIONS_PLUGIN)],
         "jp-ref" => [__("Referring websites (Jetpack)", DJS_EXTENSIONS_PLUGIN), $names["ref"]],
@@ -314,17 +322,16 @@ function djs_stats_months_page(): void {
     $tables = "";
     foreach ($titles as $dim => [$title, $column]) {
         $limit = djs_stats_limit("m-" . $dim);
-        $rows = [];
-        foreach (djs_stats_month_rows($dim, $period, $limit) as $row) {
-            $rows[] = [
-                "label" => $dim === "jp-country" ? djs_stats_label("country", (string) $row["k"]) : (string) $row["k"],
-                "n" => (int) $row["views"],
-                "cells" => [number_format_i18n((int) $row["views"])],
+        $list = [];
+        foreach ($rows($dim, $limit) as $key => $views) {
+            $list[] = [
+                "label" => $dim === "jp-country" ? djs_stats_label("country", (string) $key) : (string) $key,
+                "n" => (int) $views,
+                "cells" => [number_format_i18n((int) $views)],
             ];
         }
-        if ($rows) {
-            $more = ["page" => "djs-stats", "view" => "months", "by" => $years ? "year" : "month", "period" => $period === "" ? null : $period];
-            $tables .= djs_stats_render_table("m-" . $dim, $title, [$column, __("Views", DJS_EXTENSIONS_PLUGIN)], $rows, $more, $limit);
+        if ($list) {
+            $tables .= djs_stats_render_table("m-" . $dim, $title, [$column, __("Views", DJS_EXTENSIONS_PLUGIN)], $list, $more, $limit);
         }
     }
     if ($tables !== "") {
@@ -333,10 +340,30 @@ function djs_stats_months_page(): void {
     }
 }
 
+// Aus Jetpack uebernommene Einzelheiten aller Seiten zusammen: [Schluessel => Aufrufe].
+// Seiten tragen die Domain davor, Verweise, Laender und Suchbegriffe werden addiert.
+function djs_stats_network_jetpack_rows(array $sites, string $dim, string $period, int $limit): array {
+    global $wpdb;
+    $sum = [];
+    foreach ($sites as $site) {
+        if (empty($site["table"])) {
+            continue;
+        }
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT k, SUM(views) views FROM " . djs_stats_table("months", (int) $site["id"]) . " WHERE dim = %s AND month LIKE %s GROUP BY k ORDER BY views DESC, k LIMIT 2000", $dim, $wpdb->esc_like($period) . "%"), ARRAY_A) as $row) {
+            $key = $dim === "jp-page" ? $site["name"] . $row["k"] : (string) $row["k"];
+            $sum[$key] = ($sum[$key] ?? 0) + (int) $row["views"];
+        }
+    }
+    arsort($sum);
+    return array_slice($sum, 0, $limit, true);
+}
+
 // Netzwerk: Monate bzw. Jahre aller Seiten, gestapelt
 function djs_stats_network_months(): void {
     global $wpdb;
-    $years = djs_stats_months_request()["years"];
+    $request = djs_stats_months_request();
+    $years = $request["years"];
     $base = add_query_arg(["page" => "djs-stats-network", "view" => "months"], network_admin_url("index.php"));
     echo '<p class="djs-stats__filters">' . djs_stats_months_switch($base, $years) . '<span class="description">' . esc_html__("Monthly summaries of the sites, updated daily.", DJS_EXTENSIONS_PLUGIN) . "</span></p>"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
     $sites = [];
@@ -345,11 +372,13 @@ function djs_stats_network_months(): void {
         $blog_id = (int) $site->blog_id;
         // Seiten ohne eigene Statistik bleiben dabei, wenn Jetpack fuer sie Zahlen hat
         $table = djs_stats_table("months", $blog_id);
-        $totals = $wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s", $wpdb->esc_like($table))) === $table ? djs_stats_month_totals($years, $blog_id) : [];
+        $exists = $wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s", $wpdb->esc_like($table))) === $table;
+        $totals = $exists ? djs_stats_month_totals($years, $blog_id) : [];
         $sites[$blog_id] = [
             "name" => $site->domain . ($site->path !== "/" ? untrailingslashit($site->path) : ""),
             "url" => add_query_arg(["page" => "djs-stats", "view" => "months", "by" => $years ? "year" : "month"], get_admin_url($blog_id, "index.php")),
             "id" => $blog_id,
+            "table" => $exists,
             "totals" => $totals,
             "jetpack" => [],
         ];
@@ -429,7 +458,12 @@ function djs_stats_network_months(): void {
         if ($jetpack) {
             $cells[] = isset($jetpack[$period]) ? number_format_i18n($jetpack[$period]) : "–";
         }
-        $rows[] = ["label" => djs_stats_period_label($period), "n" => $sum, "cells" => $cells];
+        $rows[] = [
+            "label" => djs_stats_period_label($period),
+            "url" => add_query_arg(["by" => $years ? "year" : "month", "period" => $period], $base) . "#djs-stats-period",
+            "n" => $sum,
+            "cells" => $cells,
+        ];
     }
     echo '<div class="djs-stats__grid djs-stats__grid--single">' . djs_stats_render_table("periods", __("Page views", DJS_EXTENSIONS_PLUGIN), $head, $rows, [], PHP_INT_MAX) . "</div>"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
     if ($starred) {
@@ -440,4 +474,13 @@ function djs_stats_network_months(): void {
         echo '<a href="' . esc_url($site["url"]) . '">' . esc_html($site["name"]) . "</a> &nbsp; ";
     }
     echo "</p>";
+
+    // Einzelheiten aus Jetpack fuer den gewaehlten Abschnitt (ohne Auswahl: alles), alle Seiten zusammen
+    $period = $request["period"];
+    echo '<h2 id="djs-stats-period">' . esc_html($period === "" ? __("All time", DJS_EXTENSIONS_PLUGIN) : djs_stats_period_label($period)) . "</h2>";
+    if ($period !== "") {
+        echo '<p><a class="button" href="' . esc_url(add_query_arg("by", $years ? "year" : "month", $base)) . '">' . esc_html__("Show all time", DJS_EXTENSIONS_PLUGIN) . "</a></p>";
+    }
+    $more = ["base" => network_admin_url("index.php"), "page" => "djs-stats-network", "view" => "months", "by" => $years ? "year" : "month", "period" => $period === "" ? null : $period];
+    djs_stats_jetpack_tables(static fn(string $dim, int $limit): array => djs_stats_network_jetpack_rows($sites, $dim, $period, $limit), $more);
 }

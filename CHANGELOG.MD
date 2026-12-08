@@ -1,5 +1,11 @@
 ### Versionhistory
 
+#### Version 1.17.0:
+    1. Visitor statistics, network view "Months and years": the details taken over from Jetpack
+       (pages, referring websites, countries, search terms) for all sites together - pages with
+       their domain, the rest added up. A click on a month or year shows its details, without a
+       choice the whole time
+
 #### Version 1.16.0:
     1. Third-party scripts: the dialog no longer opens by itself on the first visit - it
        overwhelmed visitors. It opens with a click on the cookie symbol. As long as nothing
