@@ -94,8 +94,7 @@
 .djs-stats__charts .djs-chart {
     margin: 0;
 }
-.djs-stats__data summary,
-.djs-stats__settings summary {
+.djs-stats__data summary {
     cursor: pointer;
     color: var(--djs-stats-muted);
 }
@@ -167,4 +166,10 @@
     max-width: 60rem;
     margin: 1rem 0;
     padding: 0.8rem 1rem;
+}
+.djs-stats__tabs {
+    margin-bottom: 0.75rem;
+}
+.djs-stats__filters .description {
+    flex: 1 1 20rem;
 }

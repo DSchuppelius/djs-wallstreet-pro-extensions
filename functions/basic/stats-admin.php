@@ -9,6 +9,7 @@
  */
 
 // Auswertung der Besucherstatistik (stats.php): Dashboard > Besucherstatistik.
+// Einstellungen: Einstellungen > Besucherstatistik.
 //
 // Alle Zahlen gelten fuer den gewaehlten Zeitraum und die gesetzten Filter. Ein Klick auf eine
 // Zeile einer Tabelle setzt sie als Filter (Land, Seite, Herkunft ...), Filter lassen sich
@@ -39,7 +40,21 @@ add_action("admin_menu", static function (): void {
     );
     $GLOBALS["djs_stats_hooks"][] = $hook;
     add_action("load-" . $hook, "djs_stats_admin_load");
+    // Einstellungen > Besucherstatistik
+    $hook = add_options_page(
+        __("Visitor statistics", DJS_EXTENSIONS_PLUGIN),
+        __("Visitor statistics", DJS_EXTENSIONS_PLUGIN),
+        "manage_options",
+        "djs-stats-settings",
+        "djs_stats_settings_page"
+    );
+    $GLOBALS["djs_stats_hooks"][] = $hook;
+    add_action("load-" . $hook, "djs_stats_admin_load");
 });
+
+function djs_stats_settings_url(): string {
+    return admin_url("options-general.php?page=djs-stats-settings");
+}
 
 add_action("admin_enqueue_scripts", static function (string $hook): void {
     if (!in_array($hook, $GLOBALS["djs_stats_hooks"] ?? [], true)) {
@@ -319,11 +334,7 @@ function djs_stats_filter_names(): array {
 
 function djs_stats_admin_load(): void {
     global $wpdb;
-    if (!current_user_can(djs_stats_capability())) {
-        return;
-    }
-    $back = admin_url("index.php?page=djs-stats");
-    if (isset($_POST["djs_stats_action"]) && check_admin_referer("djs_stats_settings")) {
+    if (isset($_POST["djs_stats_action"]) && current_user_can("manage_options") && check_admin_referer("djs_stats_settings")) {
         $action = sanitize_key(wp_unslash($_POST["djs_stats_action"]));
         $notice = "saved";
         if ($action === "save") {
@@ -342,13 +353,15 @@ function djs_stats_admin_load(): void {
             // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
             $wpdb->query("TRUNCATE TABLE " . djs_stats_table("views"));
             $wpdb->query("TRUNCATE TABLE " . djs_stats_table("visits"));
+            $wpdb->query("TRUNCATE TABLE " . djs_stats_table("months"));
+            delete_option(DJS_STATS_ROLLUP_OPTION);
             // phpcs:enable
             $notice = "erased";
         }
-        wp_safe_redirect(add_query_arg("djs_notice", $notice, $back));
+        wp_safe_redirect(add_query_arg("djs_notice", $notice, djs_stats_settings_url()));
         exit;
     }
-    if (isset($_GET["djs_export"]) && check_admin_referer("djs_stats_export") && get_option(DJS_STATS_DB_OPTION) === DJS_STATS_DB) {
+    if (isset($_GET["djs_export"]) && current_user_can(djs_stats_capability()) && check_admin_referer("djs_stats_export") && get_option(DJS_STATS_DB_OPTION) === DJS_STATS_DB) {
         $f = djs_stats_filters();
         [$where, $args] = djs_stats_cond($f);
         $columns = ["started", "views", "seconds", "entry_path", "exit_path", "channel", "ref_host", "campaign", "country", "device", "browser", "os", "lang"];
@@ -378,6 +391,12 @@ function djs_stats_chart(array $atts): string {
 function djs_stats_render_table(string $id, string $title, array $head, array $rows, array $f, int $limit): string {
     // phpcs:ignore WordPress.Security.NonceVerification.Recommended
     $more = isset($_GET["more"]) && $_GET["more"] === $id;
+    $link = static function (?string $more) use ($f, $id): string {
+        $url = isset($f["range"])
+            ? djs_stats_url($f, $more === null ? [] : ["more" => $more])
+            : add_query_arg(array_filter($f + ["more" => $more], static fn($value): bool => $value !== null), admin_url("index.php"));
+        return $url . "#djs-stats-" . $id;
+    };
     $html = '<section class="djs-stats__card' . ($more ? " djs-stats__card--wide" : "") . '" id="djs-stats-' . esc_attr($id) . '"><h2>' . esc_html($title) . "</h2>";
     if (!$rows) {
         return $html . '<p class="djs-stats__empty">' . esc_html__("No data for this period.", DJS_EXTENSIONS_PLUGIN) . "</p></section>";
@@ -404,9 +423,9 @@ function djs_stats_render_table(string $id, string $title, array $head, array $r
     }
     $html .= "</tbody></table>";
     if ($more) {
-        $html .= '<p class="djs-stats__more"><a href="' . esc_url(djs_stats_url($f) . "#djs-stats-" . $id) . '">' . esc_html__("Show less", DJS_EXTENSIONS_PLUGIN) . "</a></p>";
+        $html .= '<p class="djs-stats__more"><a href="' . esc_url($link(null)) . '">' . esc_html__("Show less", DJS_EXTENSIONS_PLUGIN) . "</a></p>";
     } elseif (count($rows) >= $limit) {
-        $html .= '<p class="djs-stats__more"><a href="' . esc_url(djs_stats_url($f, ["more" => $id]) . "#djs-stats-" . $id) . '">' . esc_html__("Show all", DJS_EXTENSIONS_PLUGIN) . "</a></p>";
+        $html .= '<p class="djs-stats__more"><a href="' . esc_url($link($id)) . '">' . esc_html__("Show all", DJS_EXTENSIONS_PLUGIN) . "</a></p>";
     }
     return $html . "</section>";
 }
@@ -478,6 +497,17 @@ function djs_stats_tile(string $label, string $value, ?float $now, ?float $befor
     return '<div class="djs-stats__tile"' . ($hint !== "" ? ' title="' . esc_attr($hint) . '"' : "") . '><span class="djs-stats__tile-label">' . esc_html($label) . '</span><strong>' . esc_html($value) . "</strong>" . $delta . "</div>";
 }
 
+// Reiter "Auswertung" / "Monate und Jahre"
+function djs_stats_tabs(string $base): bool {
+    // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+    $months = isset($_GET["view"]) && $_GET["view"] === "months";
+    echo '<nav class="nav-tab-wrapper djs-stats__tabs">';
+    echo '<a class="nav-tab' . ($months ? "" : " nav-tab-active") . '" href="' . esc_url($base) . '">' . esc_html__("Evaluation", DJS_EXTENSIONS_PLUGIN) . "</a>";
+    echo '<a class="nav-tab' . ($months ? " nav-tab-active" : "") . '" href="' . esc_url(add_query_arg("view", "months", $base)) . '">' . esc_html__("Months and years", DJS_EXTENSIONS_PLUGIN) . "</a>";
+    echo "</nav>";
+    return $months;
+}
+
 function djs_stats_admin_notice(): void {
     // phpcs:ignore WordPress.Security.NonceVerification.Recommended
     $notice = isset($_GET["djs_notice"]) ? sanitize_key(wp_unslash($_GET["djs_notice"])) : "";
@@ -496,8 +526,7 @@ function djs_stats_admin_notice(): void {
 function djs_stats_settings_form(): void {
     $settings = djs_stats_settings();
     $age = djs_stats_geo_age();
-    echo '<details class="djs-stats__settings"' . ($settings["enabled"] ? "" : " open") . '><summary>' . esc_html__("Settings", DJS_EXTENSIONS_PLUGIN) . "</summary>";
-    echo '<form method="post">';
+    echo '<form method="post" class="djs-stats__settings">';
     wp_nonce_field("djs_stats_settings");
     echo '<p><label><input type="checkbox" name="enabled" value="1"' . checked($settings["enabled"], true, false) . "> " . esc_html__("Record visits on this site", DJS_EXTENSIONS_PLUGIN) . "</label><br><span class=\"description\">"
         . esc_html__("Without cookies and without third parties: nothing is stored on the visitor's device and the IP address is never saved. Logged-in editors and bots are not counted. Before switching it on, add the recording to your privacy policy - a suggested text is under Settings > Privacy > Policy guide.", DJS_EXTENSIONS_PLUGIN) . "</span></p>";
@@ -507,11 +536,32 @@ function djs_stats_settings_form(): void {
     /* translators: %d: Alter in Tagen */
     echo esc_html($age < 0 ? __("The database has not been loaded yet.", DJS_EXTENSIONS_PLUGIN) : sprintf(__("The database is %d days old.", DJS_EXTENSIONS_PLUGIN), $age));
     echo "</span></p>";
-    echo '<p><label>' . esc_html__("Delete visits after", DJS_EXTENSIONS_PLUGIN) . ' <input type="number" name="retention" min="7" max="3650" class="small-text" value="' . esc_attr((string) $settings["retention"]) . '"> ' . esc_html__("days", DJS_EXTENSIONS_PLUGIN) . "</label></p>";
+    echo '<p><label>' . esc_html__("Delete visits after", DJS_EXTENSIONS_PLUGIN) . ' <input type="number" name="retention" min="7" max="3650" class="small-text" value="' . esc_attr((string) $settings["retention"]) . '"> ' . esc_html__("days", DJS_EXTENSIONS_PLUGIN) . '</label><br><span class="description">' . esc_html__("Older visits remain as a summary per month (Months and years).", DJS_EXTENSIONS_PLUGIN) . "</span></p>";
     echo '<p><button class="button button-primary" name="djs_stats_action" value="save">' . esc_html__("Save settings", DJS_EXTENSIONS_PLUGIN) . "</button> ";
     echo '<button class="button" name="djs_stats_action" value="geo">' . esc_html__("Load country database now", DJS_EXTENSIONS_PLUGIN) . "</button> ";
     echo '<button class="button button-link-delete" name="djs_stats_action" value="erase" onclick="return confirm(' . esc_attr(wp_json_encode(__("Delete all statistics data of this site? This cannot be undone.", DJS_EXTENSIONS_PLUGIN))) . ')">' . esc_html__("Delete all data", DJS_EXTENSIONS_PLUGIN) . "</button></p>";
-    echo "</form></details>";
+    echo "</form>";
+}
+
+// Einstellungen > Besucherstatistik
+function djs_stats_settings_page(): void {
+    if (!current_user_can("manage_options")) {
+        return;
+    }
+    echo '<div class="wrap djs-stats"><h1>' . esc_html__("Visitor statistics", DJS_EXTENSIONS_PLUGIN) . "</h1>";
+    djs_stats_admin_notice();
+    djs_stats_settings_form();
+    if (current_user_can(djs_stats_capability())) {
+        echo '<p><a href="' . esc_url(admin_url("index.php?page=djs-stats")) . '">' . esc_html__("To the evaluation", DJS_EXTENSIONS_PLUGIN) . "</a></p>";
+    }
+    echo "</div>";
+}
+
+// Verweis auf die Einstellungen unter der Auswertung
+function djs_stats_settings_link(): void {
+    if (current_user_can("manage_options")) {
+        echo '<p><a class="button" href="' . esc_url(djs_stats_settings_url()) . '">' . esc_html__("Settings", DJS_EXTENSIONS_PLUGIN) . "</a></p>";
+    }
 }
 
 function djs_stats_admin_page(): void {
@@ -520,10 +570,15 @@ function djs_stats_admin_page(): void {
     }
     $f = djs_stats_filters();
     echo '<div class="wrap djs-stats"><h1>' . esc_html__("Visitor statistics", DJS_EXTENSIONS_PLUGIN) . "</h1>";
-    djs_stats_admin_notice();
     if (get_option(DJS_STATS_DB_OPTION) !== DJS_STATS_DB) {
         echo "<p>" . esc_html__("The statistics are switched off on this site.", DJS_EXTENSIONS_PLUGIN) . "</p>";
-        djs_stats_settings_form();
+        djs_stats_settings_link();
+        echo "</div>";
+        return;
+    }
+    if (djs_stats_tabs(admin_url("index.php?page=djs-stats"))) {
+        djs_stats_months_page();
+        djs_stats_settings_link();
         echo "</div>";
         return;
     }
@@ -660,7 +715,7 @@ function djs_stats_admin_page(): void {
     // phpcs:enable
     echo "</div>";
 
-    djs_stats_settings_form();
+    djs_stats_settings_link();
     if (djs_stats_geo_ready()) {
         echo '<p class="description">' . wp_kses(__('Countries: <a href="https://db-ip.com">IP Geolocation by DB-IP</a>', DJS_EXTENSIONS_PLUGIN), ["a" => ["href" => []]]) . "</p>";
     }
@@ -716,10 +771,15 @@ function djs_stats_network_page(): void {
     if (!current_user_can("manage_network")) {
         return;
     }
+    echo '<div class="wrap djs-stats"><h1>' . esc_html__("Visitor statistics", DJS_EXTENSIONS_PLUGIN) . "</h1>";
+    if (djs_stats_tabs(network_admin_url("index.php?page=djs-stats-network"))) {
+        djs_stats_network_months();
+        echo "</div>";
+        return;
+    }
     $f = djs_stats_filters();
     $data = djs_stats_network_data($f);
     $sites = $data["sites"];
-    echo '<div class="wrap djs-stats"><h1>' . esc_html__("Visitor statistics", DJS_EXTENSIONS_PLUGIN) . "</h1>";
     /* translators: 1: erster Tag, 2: letzter Tag */
     echo '<p class="djs-stats__filters">' . esc_html(sprintf(__("All sites of the network, %1\$s to %2\$s.", DJS_EXTENSIONS_PLUGIN), date_i18n(get_option("date_format"), strtotime($f["from"])), date_i18n(get_option("date_format"), strtotime($f["to"])))) . " ";
     foreach (["7" => __("Last 7 days", DJS_EXTENSIONS_PLUGIN), "30" => __("Last 30 days", DJS_EXTENSIONS_PLUGIN), "90" => __("Last 90 days", DJS_EXTENSIONS_PLUGIN), "365" => __("Last 12 months", DJS_EXTENSIONS_PLUGIN)] as $range => $label) {

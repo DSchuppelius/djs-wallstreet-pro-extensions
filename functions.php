@@ -34,6 +34,7 @@ if (defined('DJS_CORE_PLUGIN_CLASSES_PATH') && file_exists(DJS_CORE_PLUGIN_CLASS
     require_once DJS_EXTENSIONS_PLUGIN_FUNCTIONS_PATH . "basic/page-cache.php";
     require_once DJS_EXTENSIONS_PLUGIN_FUNCTIONS_PATH . "basic/stats-geo.php";
     require_once DJS_EXTENSIONS_PLUGIN_FUNCTIONS_PATH . "basic/stats.php";
+    require_once DJS_EXTENSIONS_PLUGIN_FUNCTIONS_PATH . "basic/stats-months.php";
     require_once DJS_EXTENSIONS_PLUGIN_FUNCTIONS_PATH . "basic/stats-admin.php";
 
     require_once(DJS_EXTENSIONS_PLUGIN_FUNCTIONS_PATH . "customizer/plugin_customizer.php");

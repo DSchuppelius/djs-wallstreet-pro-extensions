@@ -1027,3 +1027,64 @@ msgstr "Der Server darf in %s keine Dateien anlegen. Den Ordner anlegen und für
 #, php-format
 msgid "The file %s could not be written."
 msgstr "Die Datei %s konnte nicht geschrieben werden."
+
+#: functions/basic/stats-months.php
+msgid "Months"
+msgstr "Monate"
+
+#: functions/basic/stats-months.php
+msgid "Years"
+msgstr "Jahre"
+
+#: functions/basic/stats-months.php
+msgid "Month"
+msgstr "Monat"
+
+#: functions/basic/stats-months.php
+msgid "Year"
+msgstr "Jahr"
+
+#: functions/basic/stats-months.php
+msgid "No data yet."
+msgstr "Noch keine Daten."
+
+#: functions/basic/stats-months.php
+msgid "All time"
+msgstr "Gesamter Zeitraum"
+
+#: functions/basic/stats-months.php
+msgid "Show all time"
+msgstr "Gesamten Zeitraum zeigen"
+
+#: functions/basic/stats-months.php
+#, php-format
+msgid "Single visits are kept for %d days and can be filtered in the evaluation. Everything older remains here as a summary per month."
+msgstr "Einzelne Besuche bleiben %d Tage erhalten und lassen sich in der Auswertung filtern. Alles Ältere bleibt hier als Zusammenfassung je Monat."
+
+#: functions/basic/stats-months.php
+msgid "Open in the evaluation with filters"
+msgstr "In der Auswertung mit Filtern öffnen"
+
+#: functions/basic/stats-months.php
+msgid "Monthly summaries of the sites, updated daily."
+msgstr "Monatszusammenfassungen der Seiten, täglich aktualisiert."
+
+#: functions/basic/stats-months.php
+msgid "All sites"
+msgstr "Alle Seiten"
+
+#: functions/basic/stats-months.php
+msgid "Older visits remain as a summary per month (Months and years)."
+msgstr "Ältere Besuche bleiben als Zusammenfassung je Monat erhalten (Monate und Jahre)."
+
+#: functions/basic/stats-months.php
+msgid "Evaluation"
+msgstr "Auswertung"
+
+#: functions/basic/stats-months.php
+msgid "Months and years"
+msgstr "Monate und Jahre"
+
+#: functions/basic/stats-admin.php
+msgid "To the evaluation"
+msgstr "Zur Auswertung"
