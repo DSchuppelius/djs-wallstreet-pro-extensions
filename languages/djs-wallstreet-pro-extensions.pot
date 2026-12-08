@@ -964,3 +964,60 @@ msgstr ""
 #: functions/basic/stats-jetpack.php
 msgid "Jetpack counts only visitors who consented and is shown for comparison - its figures are not added to the ones recorded here."
 msgstr ""
+
+#: functions/basic/stats-network.php
+msgid "Record visits on these sites"
+msgstr ""
+
+#: functions/basic/stats-network.php
+msgid "Without cookies and without third parties. Each site that records visits needs the recording in its privacy policy - a suggested text is in the site's backend under Settings > Privacy > Policy guide. Sites added to the network later start switched off."
+msgstr ""
+
+#: functions/basic/stats-network.php
+msgid "Select all"
+msgstr ""
+
+#: functions/basic/stats-network.php
+msgid "Select none"
+msgstr ""
+
+#: functions/basic/stats-network.php
+msgid "Do Not Track"
+msgstr ""
+
+#: functions/basic/stats-network.php
+msgid "yes"
+msgstr ""
+
+#: functions/basic/stats-network.php
+msgid "no"
+msgstr ""
+
+#: functions/basic/stats-network.php
+#, php-format
+msgid "%d days"
+msgstr ""
+
+#: functions/basic/stats-network.php
+msgid "respected"
+msgstr ""
+
+#: functions/basic/stats-network.php
+msgid "ignored"
+msgstr ""
+
+#: functions/basic/stats-network.php
+msgid "Settings of the site"
+msgstr ""
+
+#: functions/basic/stats-network.php
+msgid "The same settings for all sites"
+msgstr ""
+
+#: functions/basic/stats-network.php
+msgid "Apply the following settings to all sites (otherwise each site keeps its own)"
+msgstr ""
+
+#: functions/basic/stats-network.php
+msgid "Switch the statistics on or off for the sites"
+msgstr ""

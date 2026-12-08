@@ -1,5 +1,12 @@
 ### Versionhistory
 
+#### Version 1.12.0:
+    1. Visitor statistics in a multisite: Network administration > Settings > Visitor statistics
+       switches the recording on or off for all sites at once (one tick per site) and can apply
+       the same settings (days until visits are deleted, "Do Not Track", country) to all sites.
+       The settings stay stored per site and can still be changed there; sites added to the
+       network later start switched off
+
 #### Version 1.11.0:
     1. Visitor statistics: the page views counted by Jetpack as a line for comparison (with
        the Jetpack module "Stats" active) - in the course of the evaluation per day, as long as

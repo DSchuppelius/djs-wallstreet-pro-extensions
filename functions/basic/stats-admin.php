@@ -786,6 +786,7 @@ function djs_stats_network_page(): void {
     echo '<div class="wrap djs-stats"><h1>' . esc_html__("Visitor statistics", DJS_EXTENSIONS_PLUGIN) . "</h1>";
     if (djs_stats_tabs(network_admin_url("index.php?page=djs-stats-network"))) {
         djs_stats_network_months();
+        djs_stats_network_settings_link();
         echo "</div>";
         return;
     }
@@ -856,5 +857,13 @@ function djs_stats_network_page(): void {
     usort($rows, static fn(array $a, array $b): int => $b["n"] <=> $a["n"]);
     $head = [__("Site", DJS_EXTENSIONS_PLUGIN), __("Visitors", DJS_EXTENSIONS_PLUGIN), __("Visits", DJS_EXTENSIONS_PLUGIN), __("Page views", DJS_EXTENSIONS_PLUGIN), __("Pages per visit", DJS_EXTENSIONS_PLUGIN), __("Bounce rate", DJS_EXTENSIONS_PLUGIN), __("Avg. duration", DJS_EXTENSIONS_PLUGIN)];
     echo '<div class="djs-stats__grid djs-stats__grid--single">' . djs_stats_render_table("sites", __("Sites", DJS_EXTENSIONS_PLUGIN), $head, $rows, $f, PHP_INT_MAX) . "</div>"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-    echo '<p class="description">' . esc_html__("Sites on which the statistics were never switched on are missing. Click a site for its details and filters.", DJS_EXTENSIONS_PLUGIN) . "</p></div>";
+    echo '<p class="description">' . esc_html__("Sites on which the statistics were never switched on are missing. Click a site for its details and filters.", DJS_EXTENSIONS_PLUGIN) . "</p>";
+    djs_stats_network_settings_link();
+    echo "</div>";
+}
+
+function djs_stats_network_settings_link(): void {
+    if (current_user_can("manage_network_options")) {
+        echo '<p><a class="button" href="' . esc_url(djs_stats_network_settings_url()) . '">' . esc_html__("Switch the statistics on or off for the sites", DJS_EXTENSIONS_PLUGIN) . "</a></p>";
+    }
 }
