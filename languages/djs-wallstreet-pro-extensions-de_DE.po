@@ -515,3 +515,505 @@ msgstr "Video"
 #: functions/basic/video-admin.php
 msgid "View"
 msgstr "Ansehen"
+
+#: functions/basic/stats.php
+msgid "This website keeps its own visitor statistics on its own server. No cookies are set and nothing is stored on or read from your device; no data is passed on to third parties."
+msgstr "Diese Website führt eine eigene Besucherstatistik auf dem eigenen Server. Dabei werden keine Cookies gesetzt und es wird nichts auf Ihrem Gerät gespeichert oder von dort ausgelesen; Daten werden nicht an Dritte weitergegeben."
+
+#: functions/basic/stats.php
+msgid "For each page view we record the page, the referring website, the time, the time spent and scroll depth, and from the data your browser sends anyway: type of browser, operating system, device type, language, and the country derived from your IP address. The IP address itself is not stored. To tell page views of one visit apart from those of another, an identifier is calculated from the IP address, the browser identification and a random value that changes every day and is deleted after two days. After that the identifier can no longer be traced back to you; it cannot be used to recognise you on another day or on another website."
+msgstr "Je Seitenaufruf erfassen wir die aufgerufene Seite, die verweisende Website, den Zeitpunkt, die Verweildauer und die Scrolltiefe sowie aus den Angaben, die Ihr Browser ohnehin sendet: Art des Browsers, Betriebssystem, Geräteart, Sprache und das aus Ihrer IP-Adresse abgeleitete Land. Die IP-Adresse selbst wird nicht gespeichert. Um die Seitenaufrufe eines Besuchs von denen eines anderen zu unterscheiden, wird aus IP-Adresse, Browser-Kennung und einem Zufallswert, der täglich wechselt und nach zwei Tagen gelöscht wird, eine Kennung berechnet. Danach lässt sich die Kennung nicht mehr auf Sie zurückführen; sie eignet sich nicht dazu, Sie an einem anderen Tag oder auf einer anderen Website wiederzuerkennen."
+
+#: functions/basic/stats.php
+msgid "Legal basis is our legitimate interest in improving this website (Art. 6 (1) (f) GDPR). Browsers that send a \"Do Not Track\" or \"Global Privacy Control\" signal are not recorded."
+msgstr "Rechtsgrundlage ist unser berechtigtes Interesse an der Verbesserung dieser Website (Art. 6 Abs. 1 lit. f DSGVO). Browser, die das Signal „Do Not Track“ oder „Global Privacy Control“ senden, werden nicht erfasst."
+
+#: functions/basic/stats.php
+msgid "DJS-Wallstreet-Pro Extensions: visitor statistics"
+msgstr "DJS-Wallstreet-Pro Extensions: Besucherstatistik"
+
+#: functions/basic/stats-geo.php
+msgid "The server cannot unpack the country database (PHP extension zlib is missing)."
+msgstr "Der Server kann die Länderdatenbank nicht entpacken (die PHP-Erweiterung zlib fehlt)."
+
+#: functions/basic/stats-geo.php
+#, php-format
+msgid "The folder %s is not writable."
+msgstr "Der Ordner %s ist nicht beschreibbar."
+
+#: functions/basic/stats-geo.php
+#, php-format
+msgid "The country database could not be downloaded: %s"
+msgstr "Die Länderdatenbank konnte nicht heruntergeladen werden: %s"
+
+#: functions/basic/stats-geo.php
+msgid "The downloaded country database is incomplete."
+msgstr "Die heruntergeladene Länderdatenbank ist unvollständig."
+
+#: functions/basic/stats-geo.php
+msgid "Unknown"
+msgstr "Unbekannt"
+
+#: functions/basic/stats-admin.php
+msgid "Visitor statistics"
+msgstr "Besucherstatistik"
+
+#: functions/basic/stats-admin.php
+msgid "Direct / unknown"
+msgstr "Direkt / unbekannt"
+
+#: functions/basic/stats-admin.php
+msgid "Search engines"
+msgstr "Suchmaschinen"
+
+#: functions/basic/stats-admin.php
+msgid "Social networks"
+msgstr "Soziale Netzwerke"
+
+#: functions/basic/stats-admin.php
+msgid "AI assistants"
+msgstr "KI-Assistenten"
+
+#: functions/basic/stats-admin.php
+msgid "Other websites"
+msgstr "Andere Websites"
+
+#: functions/basic/stats-admin.php
+msgid "Campaigns"
+msgstr "Kampagnen"
+
+#: functions/basic/stats-admin.php
+msgid "Desktop"
+msgstr "Desktop"
+
+#: functions/basic/stats-admin.php
+msgid "Phone"
+msgstr "Smartphone"
+
+#: functions/basic/stats-admin.php
+msgid "Tablet"
+msgstr "Tablet"
+
+#: functions/basic/stats-admin.php
+msgid "1 page (bounce)"
+msgstr "1 Seite (Absprung)"
+
+#: functions/basic/stats-admin.php
+msgid "2 pages"
+msgstr "2 Seiten"
+
+#: functions/basic/stats-admin.php
+msgid "3 to 5 pages"
+msgstr "3 bis 5 Seiten"
+
+#: functions/basic/stats-admin.php
+msgid "6 pages and more"
+msgstr "6 Seiten und mehr"
+
+#: functions/basic/stats-admin.php
+msgid "With further pages"
+msgstr "Mit Folgeseiten"
+
+#: functions/basic/stats-admin.php
+msgid "Under 10 seconds"
+msgstr "Unter 10 Sekunden"
+
+#: functions/basic/stats-admin.php
+msgid "10 to 59 seconds"
+msgstr "10 bis 59 Sekunden"
+
+#: functions/basic/stats-admin.php
+msgid "1 to 5 minutes"
+msgstr "1 bis 5 Minuten"
+
+#: functions/basic/stats-admin.php
+msgid "Over 5 minutes"
+msgstr "Über 5 Minuten"
+
+#: functions/basic/stats-admin.php
+msgid "No referring website"
+msgstr "Keine verweisende Website"
+
+#: functions/basic/stats-admin.php
+msgid "No campaign"
+msgstr "Keine Kampagne"
+
+#: functions/basic/stats-admin.php
+msgid "Source"
+msgstr "Herkunft"
+
+#: functions/basic/stats-admin.php
+msgid "Referring website"
+msgstr "Verweisende Website"
+
+#: functions/basic/stats-admin.php
+msgid "Campaign"
+msgstr "Kampagne"
+
+#: functions/basic/stats-admin.php
+msgid "Country"
+msgstr "Land"
+
+#: functions/basic/stats-admin.php
+msgid "Device"
+msgstr "Gerät"
+
+#: functions/basic/stats-admin.php
+msgid "Browser"
+msgstr "Browser"
+
+#: functions/basic/stats-admin.php
+msgid "Operating system"
+msgstr "Betriebssystem"
+
+#: functions/basic/stats-admin.php
+msgid "Entry page"
+msgstr "Einstiegsseite"
+
+#: functions/basic/stats-admin.php
+msgid "Exit page"
+msgstr "Ausstiegsseite"
+
+#: functions/basic/stats-admin.php
+msgid "Page"
+msgstr "Seite"
+
+#: functions/basic/stats-admin.php
+msgid "Pages per visit"
+msgstr "Seiten je Besuch"
+
+#: functions/basic/stats-admin.php
+msgid "Visit duration"
+msgstr "Besuchsdauer"
+
+#: functions/basic/stats-admin.php
+msgid "No data for this period."
+msgstr "Keine Daten für diesen Zeitraum."
+
+#: functions/basic/stats-admin.php
+msgid "Show less"
+msgstr "Weniger anzeigen"
+
+#: functions/basic/stats-admin.php
+msgid "Show all"
+msgstr "Alle anzeigen"
+
+#: functions/basic/stats-admin.php
+msgid "Visits"
+msgstr "Besuche"
+
+#: functions/basic/stats-admin.php
+msgid "Share"
+msgstr "Anteil"
+
+#: functions/basic/stats-admin.php
+msgid "Bounce rate"
+msgstr "Absprungrate"
+
+#: functions/basic/stats-admin.php
+msgid "Avg. duration"
+msgstr "Ø Dauer"
+
+#: functions/basic/stats-admin.php
+msgid "Search term"
+msgstr "Suchbegriff"
+
+#: functions/basic/stats-admin.php
+msgid "Views"
+msgstr "Aufrufe"
+
+#: functions/basic/stats-admin.php
+msgid "Avg. time"
+msgstr "Ø Verweildauer"
+
+#: functions/basic/stats-admin.php
+msgid "Avg. scroll depth"
+msgstr "Ø Scrolltiefe"
+
+#: functions/basic/stats-admin.php
+#, php-format
+msgid "%s vs. previous period"
+msgstr "%s ggü. Vorzeitraum"
+
+#: functions/basic/stats-admin.php
+msgid "Settings saved."
+msgstr "Einstellungen gespeichert."
+
+#: functions/basic/stats-admin.php
+msgid "All statistics data of this site has been deleted."
+msgstr "Alle Statistikdaten dieser Seite wurden gelöscht."
+
+#: functions/basic/stats-admin.php
+msgid "Country database loaded."
+msgstr "Länderdatenbank geladen."
+
+#: functions/basic/stats-admin.php
+msgid "The country database could not be loaded."
+msgstr "Die Länderdatenbank konnte nicht geladen werden."
+
+#: functions/basic/stats-admin.php
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: functions/basic/stats-admin.php
+msgid "Record visits on this site"
+msgstr "Besuche auf dieser Seite erfassen"
+
+#: functions/basic/stats-admin.php
+msgid "Without cookies and without third parties: nothing is stored on the visitor's device and the IP address is never saved. Logged-in editors and bots are not counted. Before switching it on, add the recording to your privacy policy - a suggested text is under Settings > Privacy > Policy guide."
+msgstr "Ohne Cookies und ohne Dritte: Auf dem Gerät des Besuchers wird nichts gespeichert, die IP-Adresse wird nie gespeichert. Angemeldete Bearbeiter und Bots werden nicht gezählt. Vor dem Einschalten die Erfassung in die Datenschutzerklärung aufnehmen - ein Textvorschlag steht unter Einstellungen > Datenschutz > Leitfaden."
+
+#: functions/basic/stats-admin.php
+msgid "Do not record browsers that send \"Do Not Track\" or \"Global Privacy Control\""
+msgstr "Browser, die „Do Not Track“ oder „Global Privacy Control“ senden, nicht erfassen"
+
+#: functions/basic/stats-admin.php
+msgid "Determine the visitor's country"
+msgstr "Land des Besuchers bestimmen"
+
+#: functions/basic/stats-admin.php
+msgid "On this server, with the free country database of DB-IP. The server downloads it once a month from db-ip.com; no visitor data is sent anywhere."
+msgstr "Auf diesem Server, mit der freien Länderdatenbank von DB-IP. Der Server lädt sie einmal im Monat von db-ip.com; Besucherdaten werden dabei nirgendwohin gesendet."
+
+#: functions/basic/stats-admin.php
+msgid "The database has not been loaded yet."
+msgstr "Die Datenbank wurde noch nicht geladen."
+
+#: functions/basic/stats-admin.php
+#, php-format
+msgid "The database is %d days old."
+msgstr "Die Datenbank ist %d Tage alt."
+
+#: functions/basic/stats-admin.php
+msgid "Delete visits after"
+msgstr "Besuche löschen nach"
+
+#: functions/basic/stats-admin.php
+msgid "days"
+msgstr "Tagen"
+
+#: functions/basic/stats-admin.php
+msgid "Save settings"
+msgstr "Einstellungen speichern"
+
+#: functions/basic/stats-admin.php
+msgid "Load country database now"
+msgstr "Länderdatenbank jetzt laden"
+
+#: functions/basic/stats-admin.php
+msgid "Delete all statistics data of this site? This cannot be undone."
+msgstr "Alle Statistikdaten dieser Seite löschen? Das lässt sich nicht rückgängig machen."
+
+#: functions/basic/stats-admin.php
+msgid "Delete all data"
+msgstr "Alle Daten löschen"
+
+#: functions/basic/stats-admin.php
+msgid "The statistics are switched off on this site."
+msgstr "Die Statistik ist auf dieser Seite ausgeschaltet."
+
+#: functions/basic/stats-admin.php
+msgid "Recording is switched off - the figures below are those collected so far."
+msgstr "Die Erfassung ist ausgeschaltet - die Zahlen unten sind die bisher gesammelten."
+
+#: functions/basic/stats-admin.php
+msgid "Today"
+msgstr "Heute"
+
+#: functions/basic/stats-admin.php
+msgid "Yesterday"
+msgstr "Gestern"
+
+#: functions/basic/stats-admin.php
+msgid "Last 7 days"
+msgstr "Letzte 7 Tage"
+
+#: functions/basic/stats-admin.php
+msgid "Last 30 days"
+msgstr "Letzte 30 Tage"
+
+#: functions/basic/stats-admin.php
+msgid "Last 90 days"
+msgstr "Letzte 90 Tage"
+
+#: functions/basic/stats-admin.php
+msgid "Last 12 months"
+msgstr "Letzte 12 Monate"
+
+#: functions/basic/stats-admin.php
+msgid "Custom period"
+msgstr "Eigener Zeitraum"
+
+#: functions/basic/stats-admin.php
+msgid "Period"
+msgstr "Zeitraum"
+
+#: functions/basic/stats-admin.php
+msgid "From"
+msgstr "Von"
+
+#: functions/basic/stats-admin.php
+msgid "To"
+msgstr "Bis"
+
+#: functions/basic/stats-admin.php
+msgid "All"
+msgstr "Alle"
+
+#: functions/basic/stats-admin.php
+msgid "Apply"
+msgstr "Anwenden"
+
+#: functions/basic/stats-admin.php
+msgid "Visits as CSV"
+msgstr "Besuche als CSV"
+
+#: functions/basic/stats-admin.php
+#, php-format
+msgid "Remove filter \"%s\""
+msgstr "Filter „%s“ entfernen"
+
+#: functions/basic/stats-admin.php
+msgid "Visitors"
+msgstr "Besucher"
+
+#: functions/basic/stats-admin.php
+msgid "Visitors per day: someone who comes on two days counts twice, because the identifier changes daily."
+msgstr "Besucher je Tag: Wer an zwei Tagen kommt, zählt zweimal, weil die Kennung täglich wechselt."
+
+#: functions/basic/stats-admin.php
+msgid "Page views of one visitor with no more than 30 minutes between them."
+msgstr "Seitenaufrufe eines Besuchers, zwischen denen höchstens 30 Minuten liegen."
+
+#: functions/basic/stats-admin.php
+msgid "Page views"
+msgstr "Seitenaufrufe"
+
+#: functions/basic/stats-admin.php
+msgid "Share of visits that viewed only one page."
+msgstr "Anteil der Besuche, die nur eine Seite angesehen haben."
+
+#: functions/basic/stats-admin.php
+msgid "Avg. visit duration"
+msgstr "Ø Besuchsdauer"
+
+#: functions/basic/stats-admin.php
+msgid "Time the pages were visible and in use."
+msgstr "Zeit, in der die Seiten sichtbar und in Benutzung waren."
+
+#: functions/basic/stats-admin.php
+msgid "Course of the day"
+msgstr "Tagesverlauf"
+
+#: functions/basic/stats-admin.php
+msgid "Course"
+msgstr "Verlauf"
+
+#: functions/basic/stats-admin.php
+msgid "Figures as a table"
+msgstr "Zahlen als Tabelle"
+
+#: functions/basic/stats-admin.php
+msgid "Time"
+msgstr "Uhrzeit"
+
+#: functions/basic/stats-admin.php
+msgid "Day"
+msgstr "Tag"
+
+#: functions/basic/stats-admin.php
+msgid "Devices"
+msgstr "Geräte"
+
+#: functions/basic/stats-admin.php
+msgid "Page views by time of day"
+msgstr "Seitenaufrufe nach Uhrzeit"
+
+#: functions/basic/stats-admin.php
+msgid "Hour"
+msgstr "Stunde"
+
+#: functions/basic/stats-admin.php
+msgid "Click a row to filter everything by it; filters can be combined."
+msgstr "Ein Klick auf eine Zeile filtert alles danach; Filter lassen sich kombinieren."
+
+#: functions/basic/stats-admin.php
+msgid "Pages"
+msgstr "Seiten"
+
+#: functions/basic/stats-admin.php
+msgid "Entry pages"
+msgstr "Einstiegsseiten"
+
+#: functions/basic/stats-admin.php
+msgid "Exit pages"
+msgstr "Ausstiegsseiten"
+
+#: functions/basic/stats-admin.php
+msgid "Referring websites"
+msgstr "Verweisende Websites"
+
+#: functions/basic/stats-admin.php
+msgid "Countries"
+msgstr "Länder"
+
+#: functions/basic/stats-admin.php
+msgid "Languages"
+msgstr "Sprachen"
+
+#: functions/basic/stats-admin.php
+msgid "Browsers"
+msgstr "Browser"
+
+#: functions/basic/stats-admin.php
+msgid "Operating systems"
+msgstr "Betriebssysteme"
+
+#: functions/basic/stats-admin.php
+msgid "Searches on this site"
+msgstr "Suchen auf dieser Seite"
+
+#: functions/basic/stats-admin.php
+msgid "Pages not found (404)"
+msgstr "Nicht gefundene Seiten (404)"
+
+#: functions/basic/stats-admin.php
+msgid "Countries: <a href=\"https://db-ip.com\">IP Geolocation by DB-IP</a>"
+msgstr "Länder: <a href=\"https://db-ip.com\">IP Geolocation by DB-IP</a>"
+
+#: functions/basic/stats-admin.php
+#, php-format
+msgid "All sites of the network, %1$s to %2$s."
+msgstr "Alle Seiten des Netzwerks, %1$s bis %2$s."
+
+#: functions/basic/stats-admin.php
+msgid "Sum of the sites: someone who visits two sites counts on each of them."
+msgstr "Summe der Seiten: Wer zwei Seiten besucht, zählt auf jeder von ihnen."
+
+#: functions/basic/stats-admin.php
+msgid "Other sites"
+msgstr "Weitere Seiten"
+
+#: functions/basic/stats-admin.php
+msgid "Visits of all sites"
+msgstr "Besuche aller Seiten"
+
+#: functions/basic/stats-admin.php
+msgid "Share of the sites in all visits"
+msgstr "Anteil der Seiten an allen Besuchen"
+
+#: functions/basic/stats-admin.php
+msgid "Site"
+msgstr "Seite"
+
+#: functions/basic/stats-admin.php
+msgid "Sites"
+msgstr "Seiten"
+
+#: functions/basic/stats-admin.php
+msgid "Sites on which the statistics were never switched on are missing. Click a site for its details and filters."
+msgstr "Seiten, auf denen die Statistik nie eingeschaltet war, fehlen. Ein Klick auf eine Seite zeigt ihre Einzelheiten und Filter."
+
+#: functions/basic/stats-admin.php
+msgid "Language"
+msgstr "Sprache"

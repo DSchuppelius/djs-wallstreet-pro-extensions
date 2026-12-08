@@ -1,5 +1,30 @@
 ### Versionhistory
 
+#### Version 1.9.0:
+    1. Visitor statistics without cookies and without third parties (Dashboard > Visitor
+       statistics, off by default, switched on per site in its settings). Nothing is stored on
+       the visitor's device and the IP address is never saved: page views of one visit are told
+       apart by an identifier from IP address, browser and a random value that changes daily
+       and is deleted after two days. Recorded per visit: pages, entry and exit page, time spent
+       and scroll depth, source (search engine, social network, AI assistant, other website,
+       campaign via utm_ parameters), country, device, browser, operating system, language;
+       also searches on the site and pages not found. Bots, logged-in editors and browsers
+       sending "Do Not Track" / "Global Privacy Control" are not counted, reloading a page does
+       not count twice
+    2. Evaluation with freely combinable filters: period (with comparison to the period before),
+       source, device, pages per visit (bounce / with further pages), visit duration - and by
+       clicking a table row: page, entry page, exit page, referring website, campaign, country,
+       language, browser, operating system. Charts by the plugin DJS-Wallstreet-Pro AngularJS
+       ([djs-chart]); without it the tables remain. Visits can be saved as CSV
+    3. Network administration > Dashboard > Visitor statistics: all sites of a multisite
+       together - visits stacked per site in one chart, shares, and a table comparing the sites
+    4. The country is determined on the own server with the free database "IP to Country Lite"
+       of DB-IP (CC BY 4.0), downloaded once a month to uploads/djs-stats; can be switched off.
+       Filters: djs_stats_enabled, djs_stats_capability, djs_stats_client_ip (behind a proxy),
+       djs_stats_country, djs_stats_geo_dir
+    5. Suggested text for the privacy policy under Settings > Privacy > Policy guide; visits are
+       deleted after 400 days (adjustable)
+
 #### Version 1.8.0:
     1. Tools > Check videos: lists the posts whose embedded video no longer exists at the
        provider or may not be embedded. The check remembers its result at the post whenever the
