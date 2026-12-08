@@ -10,6 +10,18 @@
 $current_setup = Extensions_Plugin_Setup::instance();
 
 if ($current_setup->get("scriptconsent_enabled")) {
+    /**
+     * Merker: Wurde auf dieser Seite ein Fremdskript gesperrt, fuer das es im Inhalt keinen
+     * eigenen Hinweis gibt? Nur dann leuchtet das Cookie-Symbol (siehe unten).
+     */
+    function djs_scriptconsent_blocked(bool $mark = false): bool {
+        static $blocked = false;
+        if ($mark) {
+            $blocked = true;
+        }
+        return $blocked;
+    }
+
     function script_cookie_lazy_load() {
         $wp_scripts = wp_scripts();
         // Fremdskripte nur mit ausdruecklicher Zustimmung laden ("dismiss" blockiert weiter)
@@ -17,9 +29,10 @@ if ($current_setup->get("scriptconsent_enabled")) {
             foreach ($wp_scripts->registered as $jscript) {
                 if (!djs_script_is_foreign($jscript->src))
                     continue;
+                // Nur angemeldet, aber auf dieser Seite gar nicht gebraucht: fehlt auch nicht
+                if (wp_script_is($jscript->handle, "enqueued"))
+                    djs_scriptconsent_blocked(true);
                 wp_deregister_script($jscript->handle);
-                if(!isset($_COOKIE["scriptconsent_estatus"]))
-                    add_action('wp_footer', 'show_scriptconsent');
             }
         }
     }
@@ -102,6 +115,7 @@ if ($current_setup->get("scriptconsent_enabled")) {
         $item    = $scripts->registered[$handle] ?? null;
         $local   = $item ? (string) $item->src : "";
         if ($local === "" || djs_script_is_foreign($local)) {
+            djs_scriptconsent_blocked(true);
             return "";
         }
         // Wie WP_Scripts::do_item: relative Adresse ergaenzen, Version anhaengen
@@ -125,55 +139,51 @@ if ($current_setup->get("scriptconsent_enabled")) {
         return $own !== "" ? $own : $src;
     }, PHP_INT_MAX, 2);
 
+    /*
+     * Cookie-Symbol: oeffnet den Dialog. Der Dialog geht nicht mehr von selbst auf - solange noch
+     * nichts entschieden ist und auf dieser Seite wirklich ein Fremdskript gesperrt wurde, leuchtet
+     * stattdessen das Symbol (Klasse is-pending, Aussehen im Theme; cookie.js nimmt sie mit der
+     * Entscheidung wieder weg). Spaet im Footer, weil die Skripte des Footers erst mit Prioritaet 20
+     * ausgegeben werden und der Merker vorher unvollstaendig waere.
+     */
     add_action('wp_footer', function() {
-        echo '<div class="cookie-control"><button id="cookie-settings" class="not cookie-settings-btn material-icons"
+        $pending = !isset($_COOKIE["scriptconsent_estatus"]) && !isWebBot() && djs_scriptconsent_blocked();
+        $title   = $pending
+            ? __("Third-party scripts are switched off on this page. Click to decide.", DJS_EXTENSIONS_PLUGIN)
+            : __("Third-party scripts", DJS_EXTENSIONS_PLUGIN);
+        echo '<div class="cookie-control' . ($pending ? ' is-pending' : '') . '"><button id="cookie-settings" class="not cookie-settings-btn material-icons"
+                    type="button" title="' . esc_attr($title) . '" aria-label="' . esc_attr($title) . '"
+                    aria-haspopup="dialog" aria-controls="script_fullscreen"
                     onclick="toggleScriptConsent();">cookie</button></div>';
-    });
+    }, 1000);
 
-function show_scriptconsent() {
-    $setup       = Extensions_Plugin_Setup::instance();
-    $actual_link = esc_url(home_url(add_query_arg(null, null)));
+    function show_scriptconsent() {
+        $setup       = Extensions_Plugin_Setup::instance();
+        $actual_link = esc_url(home_url(add_query_arg(null, null)));
 
-    // nur beim ersten Mal direkt öffnen
-    $is_first    = (!isset($_COOKIE["scriptconsent_estatus"])) && !isWebBot();
-    $open_class  = $is_first ? ' open' : '';
+        echo '<div id="script_fullscreen" role="dialog" aria-labelledby="script_title">';
 
-    echo '<div id="script_fullscreen" class="' . $open_class . '" role="dialog" aria-labelledby="script_title">';
+        echo '<div class="title_row">';
+        echo '<h3 id="script_title">' . esc_html__("Third-party scripts", DJS_EXTENSIONS_PLUGIN) . '</h3>';
+        echo '<button type="button" class="not close material-icons"
+                        aria-label="' . esc_attr__("Close", DJS_EXTENSIONS_PLUGIN) . '"
+                        onclick="closeScriptConsent();">close</button>';
+        echo '</div>';
 
-    echo '<div class="title_row">';
-    echo '<h3 id="script_title">' . esc_html__("Third-party scripts", DJS_EXTENSIONS_PLUGIN) . '</h3>';
-    echo '<button type="button" class="not close material-icons"
-                    aria-label="' . esc_attr__("Close", DJS_EXTENSIONS_PLUGIN) . '"
-                    onclick="closeScriptConsent();">close</button>';
-    echo '</div>';
+        echo '<p>' . wp_kses_post($setup->get("script_before")) . '</p>';
 
-    echo '<p>' . wp_kses_post($setup->get("script_before")) . '</p>';
-
-    echo '<form class="script center" action="' . $actual_link . '">';
-    echo '<button class="btn ok" type="button" onclick="allowScriptConsent();">'
-       . esc_html($setup->get("script_link")) . '</button> ';
-    echo '<button class="btn no" type="button" onclick="dismissScriptConsent();">'
-       . esc_html($setup->get("noscript_link")) . '</button>';
-
-    if ($setup->get("cookieconsent_enabled")) {
-        echo '<div class="footer_row">';
-        echo '<button class="btn all-ok"
-                      title="' . esc_attr($setup->get("script_cookie_link")) . '"
-                      type="button" onclick="allowAllConsent();">'
-           . mb_encode_numericentity($setup->get("script_cookie_link"), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8")
-           . '</button> ';
-
-               echo '<button class="btn all-no"
-                  title="' . esc_attr($setup->get("script_cookie_nolink")) . '"
-                  type="button" onclick="denyAllConsent();">'
-       . mb_encode_numericentity($setup->get("script_cookie_nolink"), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8")
-       . '</button>';
+        // Zwei Knoepfe: Skripte erlauben oder ablehnen. Eingebettete Fremdinhalte (Videos, Karten)
+        // schaltet der Hinweis an Ort und Stelle im Beitrag frei (iframe.php); "Nein" nimmt auch
+        // diese Zustimmung zurueck - einen anderen Weg dafuer gibt es nicht.
+        $deny = $setup->get("cookieconsent_enabled") ? "denyAllConsent();" : "dismissScriptConsent();";
+        echo '<form class="script center" action="' . $actual_link . '">';
+        echo '<button class="btn ok" type="button" onclick="allowScriptConsent();">'
+           . esc_html($setup->get("script_link")) . '</button> ';
+        echo '<button class="btn no" type="button" onclick="' . $deny . '">'
+           . esc_html($setup->get("noscript_link")) . '</button>';
+        echo '</form>';
         echo '</div>';
     }
-
-    echo '</form>';
-    echo '</div>';
-}
 
     add_action('wp_footer', 'show_scriptconsent');
 }

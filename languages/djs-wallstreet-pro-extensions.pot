@@ -1107,3 +1107,7 @@ msgstr ""
 #: functions/basic/stats-jetpack.php
 msgid "Please leave this page open - it continues by itself."
 msgstr ""
+
+#: functions/basic/jscript.php
+msgid "Third-party scripts are switched off on this page. Click to decide."
+msgstr ""
