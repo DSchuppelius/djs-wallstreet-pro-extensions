@@ -1,5 +1,12 @@
 ### Versionhistory
 
+#### Version 1.22.1:
+    1. Visitor statistics, network settings: a changed value under "The same settings for all
+       sites" (delete visits after, Do Not Track, country) is now saved for all sites even
+       when the box "Apply the following settings to all sites" was not ticked - before, the
+       entry was dropped without a word and the former value was shown again. Changing one of
+       the values ticks the box, so it is visible what will happen
+
 #### Version 1.22.0:
     1. Dialog of the cookie symbol: short heading "External scripts" ("External scripts and
        content" when the dialog also covers embedded content) instead of "Third-party scripts",
