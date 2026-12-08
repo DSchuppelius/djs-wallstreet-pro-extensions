@@ -1119,3 +1119,7 @@ msgstr ""
 #: functions/basic/jscript.php
 msgid "Allow scripts and external content"
 msgstr ""
+
+#: functions/basic/iframe.php
+msgid "Allow external content"
+msgstr ""

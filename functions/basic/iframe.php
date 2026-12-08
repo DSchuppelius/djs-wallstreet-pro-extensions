@@ -14,6 +14,39 @@ function youtube_nocookie_solution($original, $url, $attr, $post_ID) {
 }
 add_filter("embed_oembed_html", "youtube_nocookie_solution", 10, 4);
 
+/**
+ * Beschriftung eines Zustimm-Knopfs (Dialog "Skripte von Drittanbietern", Hinweise im Beitrag).
+ * Die Vorgaben sind kurz; steht in den Einstellungen noch der fruehere lange Satz (unveraendert
+ * uebernommen, englisch oder uebersetzt), gilt ebenfalls die kurze Vorgabe. Eigene Texte bleiben.
+ */
+function djs_consent_label(string $key): string {
+    $short = [
+        "cookie_link"          => __("Allow external content", DJS_EXTENSIONS_PLUGIN),
+        "script_link"          => __("Allow scripts", DJS_EXTENSIONS_PLUGIN),
+        "noscript_link"        => __("Decline", DJS_EXTENSIONS_PLUGIN),
+        "script_cookie_link"   => __("Allow scripts and external content", DJS_EXTENSIONS_PLUGIN),
+        "script_cookie_nolink" => __("Decline", DJS_EXTENSIONS_PLUGIN),
+    ];
+    $long = [
+        "cookie_link"          => "Yes, I would like to activate the content on this page...",
+        "script_link"          => "Yes, I would like to activate the external scripts on this page...",
+        "noscript_link"        => "No, I do not like to activate the external scripts on this page...",
+        "script_cookie_link"   => "Yes, I want to accept the third-party cookies, the external content and the external scripts.",
+        "script_cookie_nolink" => "No, I do not want to accept the third-party cookies, the external content and the external scripts.",
+    ];
+    $text = trim((string) Extensions_Plugin_Setup::instance()->get($key));
+    if (!isset($short[$key])) {
+        return $text;
+    }
+    // translate(): die frueheren Saetze stehen weiter in der Sprachdatei (dort teils mit Entitaeten)
+    $old = [$long[$key], translate($long[$key], DJS_EXTENSIONS_PLUGIN)];
+    $old[] = html_entity_decode($old[1], ENT_QUOTES, "UTF-8");
+    if ($text === "" || in_array($text, $old, true) || in_array(html_entity_decode($text, ENT_QUOTES, "UTF-8"), $old, true)) {
+        return $short[$key];
+    }
+    return $text;
+}
+
 function iframe_cookie_lazy_load($content) {
     $current_setup = Extensions_Plugin_Setup::instance();
     $actual_link = get_the_currentURL();
@@ -41,12 +74,15 @@ function iframe_cookie_lazy_load($content) {
                     continue;
                 }
 
+                // Die Zustimmung gilt fuer alle eingebetteten Inhalte der Website, nicht nur hier -
+                // deshalb "Externe Inhalte erlauben" statt "... auf dieser Seite aktivieren"
+                $label = djs_consent_label("cookie_link");
                 $disclaimer  = '<hr style="width:50%;text-align:center;margin:20px auto">';
                 // Vorschaubild des Videos (lokale Kopie, video-preview.php), wenn eingeschaltet
-                $disclaimer .= function_exists("djs_video_preview_html") ? mb_encode_numericentity(djs_video_preview_html($src, (string) $current_setup->get("cookie_link")), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") : "";
+                $disclaimer .= function_exists("djs_video_preview_html") ? mb_encode_numericentity(djs_video_preview_html($src, $label), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") : "";
                 $disclaimer .= '<div class="cookies"><h3>'. esc_html__("Third-party cookies", DJS_EXTENSIONS_PLUGIN).'</h3><div class="inner cookies">';
                 $disclaimer .= '<p class="cookies justify"><b>'. esc_html__("Hint:", DJS_EXTENSIONS_PLUGIN).'</b> ' . mb_encode_numericentity($current_setup->get("cookie_before"), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . "</p>";
-                $disclaimer .= '<form class="cookies center" action="' . $actual_link . '"><button class="btn" onclick="allowCookieConsent();" type="button" title="' . mb_encode_numericentity(esc_attr($current_setup->get("cookie_link")), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '">' . mb_encode_numericentity($current_setup->get("cookie_link"), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '</button></form>';
+                $disclaimer .= '<form class="cookies center" action="' . $actual_link . '"><button class="btn" onclick="allowCookieConsent();" type="button" title="' . mb_encode_numericentity(esc_attr($label), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '">' . mb_encode_numericentity($label, [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '</button></form>';
                 $disclaimer .= '<p class="cookies justify">' . mb_encode_numericentity($current_setup->get("cookie_after"), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '</p></div></div>';
                 $disclaimer .= '<div class="lcd crt"><a href="' . $src . '" target="_blank">' . $src . '</a></div><hr style="width:50%;text-align:center;margin:20px auto">';
 

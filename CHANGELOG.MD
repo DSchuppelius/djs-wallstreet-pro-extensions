@@ -1,5 +1,13 @@
 ### Versionhistory
 
+#### Version 1.20.0:
+    1. Notice for embedded third-party content in posts (videos, maps): the button reads
+       "Allow external content" instead of "Yes, I would like to activate the content on this
+       page..." - short like the buttons of the dialog, and correct: the consent applies to all
+       embedded content of the website, not only to this page. Also on the video preview image.
+       A site that still has the former sentence stored unchanged gets the short text; own
+       texts from the Customizer stay. The page cache is emptied once
+
 #### Version 1.19.1:
     1. Visitor statistics, network view: referring websites according to Jetpack no longer
        list the network's own domains - those are clicks between the own sites, not referrals
