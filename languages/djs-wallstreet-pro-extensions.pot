@@ -1021,3 +1021,7 @@ msgstr ""
 #: functions/basic/stats-network.php
 msgid "Switch the statistics on or off for the sites"
 msgstr ""
+
+#: functions/basic/stats-admin.php
+msgid "Page views of all sites"
+msgstr ""

@@ -274,9 +274,20 @@ function djs_stats_network_months(): void {
         $sites[] = [
             "name" => $site->domain . ($site->path !== "/" ? untrailingslashit($site->path) : ""),
             "url" => add_query_arg(["page" => "djs-stats", "view" => "months", "by" => $years ? "year" : "month"], get_admin_url($blog_id, "index.php")),
+            "id" => $blog_id,
             "totals" => $totals,
         ];
         $periods += array_fill_keys(array_keys($totals), true);
+    }
+    // Vergleich mit Jetpack: Summe der Seiten je Abschnitt, auch fuer die Zeit vor der eigenen Statistik
+    $jetpack = [];
+    foreach (djs_stats_jetpack_network(array_column($sites, "id"), $years ? "year" : "month", $years ? 15 : 36, wp_date("Y-m-d")) as $rows) {
+        foreach ($rows as $period => $views) {
+            if ($views > 0) {
+                $jetpack[(string) $period] = ($jetpack[(string) $period] ?? 0) + $views;
+                $periods[(string) $period] = true;
+            }
+        }
     }
     if (!$periods) {
         echo "<p>" . esc_html__("No data yet.", DJS_EXTENSIONS_PLUGIN) . "</p>";
@@ -290,39 +301,52 @@ function djs_stats_network_months(): void {
         $slot = count($sites) > 8 && $i >= 7 ? 7 : $i;
         $series[$slot]["name"] = $slot === 7 && count($sites) > 8 ? __("Other sites", DJS_EXTENSIONS_PLUGIN) : $site["name"];
         foreach ($shown as $n => $period) {
-            $series[$slot]["data"][$n] = ($series[$slot]["data"][$n] ?? 0) + ($site["totals"][$period]["visits"] ?? 0);
+            $series[$slot]["data"][$n] = ($series[$slot]["data"][$n] ?? 0) + ($site["totals"][$period]["views"] ?? 0);
         }
     }
+    $values = array_column($series, "data");
+    $legend = array_column($series, "name");
+    if ($jetpack) {
+        $values[] = array_map(static fn(string $period): int => (int) ($jetpack[$period] ?? 0), $shown);
+        $legend[] = __("Page views (Jetpack)", DJS_EXTENSIONS_PLUGIN);
+    }
     echo '<div class="djs-stats__chart djs-stats__chart--main">' . djs_stats_chart([ // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-        "type" => "bar",
+        "type" => $jetpack ? "combo" : "bar",
+        "lines" => $jetpack ? (string) count($values) : "",
         "stacked" => "1",
         "labels" => wp_json_encode(array_map(static fn(string $period): string => strlen($period) === 7 ? date_i18n("M Y", strtotime($period . "-01 UTC")) : $period, $shown)),
-        "values" => wp_json_encode(array_column($series, "data")),
-        "series" => wp_json_encode(array_column($series, "name")),
-        "title" => __("Visits of all sites", DJS_EXTENSIONS_PLUGIN),
+        "values" => wp_json_encode($values),
+        "series" => wp_json_encode($legend),
+        "title" => __("Page views of all sites", DJS_EXTENSIONS_PLUGIN),
         "height" => "22rem",
-    ]) . "</div>";
+    ]) . ($jetpack ? djs_stats_jetpack_note() : "") . "</div>";
 
-    // Tabelle: je Abschnitt die Besuche der Seiten und die Summe
+    // Tabelle: je Abschnitt die Seitenaufrufe der Seiten und die Summe
     $head = [$years ? __("Year", DJS_EXTENSIONS_PLUGIN) : __("Month", DJS_EXTENSIONS_PLUGIN)];
     foreach ($sites as $site) {
         $head[] = $site["name"];
     }
     $head[] = __("All sites", DJS_EXTENSIONS_PLUGIN);
+    if ($jetpack) {
+        $head[] = __("Page views (Jetpack)", DJS_EXTENSIONS_PLUGIN);
+    }
     $rows = [];
     foreach (array_keys($periods) as $period) {
         $period = (string) $period;
         $cells = [];
         $sum = 0;
         foreach ($sites as $site) {
-            $visits = (int) ($site["totals"][$period]["visits"] ?? 0);
-            $sum += $visits;
-            $cells[] = number_format_i18n($visits);
+            $views = (int) ($site["totals"][$period]["views"] ?? 0);
+            $sum += $views;
+            $cells[] = number_format_i18n($views);
         }
         $cells[] = number_format_i18n($sum);
+        if ($jetpack) {
+            $cells[] = isset($jetpack[$period]) ? number_format_i18n($jetpack[$period]) : "–";
+        }
         $rows[] = ["label" => djs_stats_period_label($period), "n" => $sum, "cells" => $cells];
     }
-    echo '<div class="djs-stats__grid djs-stats__grid--single">' . djs_stats_render_table("periods", __("Visits", DJS_EXTENSIONS_PLUGIN), $head, $rows, [], PHP_INT_MAX) . "</div>"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+    echo '<div class="djs-stats__grid djs-stats__grid--single">' . djs_stats_render_table("periods", __("Page views", DJS_EXTENSIONS_PLUGIN), $head, $rows, [], PHP_INT_MAX) . "</div>"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
     echo '<p class="description">';
     foreach ($sites as $site) {
         echo '<a href="' . esc_url($site["url"]) . '">' . esc_html($site["name"]) . "</a> &nbsp; ";
