@@ -648,19 +648,31 @@ function djs_stats_admin_page(): void {
 
     // Verlauf
     $series = djs_stats_series($f);
+    $values = [array_column($series, "views"), array_column($series, "visitors")];
+    $legend = [__("Page views", DJS_EXTENSIONS_PLUGIN), __("Visitors", DJS_EXTENSIONS_PLUGIN)];
+    // Vergleichslinie aus Jetpack: nur je Tag und ohne Filter (Jetpack kennt nur die ganze Seite)
+    $jetpack = $f["days"] > 1 && !array_intersect_key($f, array_flip(djs_stats_filter_keys())) ? djs_stats_jetpack_visits("day", $f["days"], $f["to"]) : [];
+    if ($jetpack) {
+        $day = strtotime($f["from"] . " UTC");
+        foreach ($series as $i => $row) {
+            $series[$i]["jetpack"] = (int) ($jetpack[gmdate("Y-m-d", $day + $i * DAY_IN_SECONDS)]["views"] ?? 0);
+        }
+        $values[] = array_column($series, "jetpack");
+        $legend[] = __("Page views (Jetpack)", DJS_EXTENSIONS_PLUGIN);
+    }
     $chart = djs_stats_chart([
         "type" => "line",
         "labels" => wp_json_encode(array_column($series, "label")),
-        "values" => wp_json_encode([array_column($series, "views"), array_column($series, "visitors")]),
-        "series" => wp_json_encode([__("Page views", DJS_EXTENSIONS_PLUGIN), __("Visitors", DJS_EXTENSIONS_PLUGIN)]),
+        "values" => wp_json_encode($values),
+        "series" => wp_json_encode($legend),
         "title" => $f["days"] === 1 ? __("Course of the day", DJS_EXTENSIONS_PLUGIN) : __("Course", DJS_EXTENSIONS_PLUGIN),
         "min" => "0",
         "height" => "20rem",
     ]);
-    echo '<div class="djs-stats__chart djs-stats__chart--main">' . $chart; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-    echo '<details class="djs-stats__data"' . ($chart === "" ? " open" : "") . "><summary>" . esc_html__("Figures as a table", DJS_EXTENSIONS_PLUGIN) . '</summary><table class="djs-stats__table"><thead><tr><th>' . esc_html($f["days"] === 1 ? __("Time", DJS_EXTENSIONS_PLUGIN) : __("Day", DJS_EXTENSIONS_PLUGIN)) . '</th><th class="num">' . esc_html__("Visitors", DJS_EXTENSIONS_PLUGIN) . '</th><th class="num">' . esc_html__("Visits", DJS_EXTENSIONS_PLUGIN) . '</th><th class="num">' . esc_html__("Page views", DJS_EXTENSIONS_PLUGIN) . "</th></tr></thead><tbody>";
+    echo '<div class="djs-stats__chart djs-stats__chart--main">' . $chart . ($jetpack ? djs_stats_jetpack_note() : ""); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+    echo '<details class="djs-stats__data"' . ($chart === "" ? " open" : "") . "><summary>" . esc_html__("Figures as a table", DJS_EXTENSIONS_PLUGIN) . '</summary><table class="djs-stats__table"><thead><tr><th>' . esc_html($f["days"] === 1 ? __("Time", DJS_EXTENSIONS_PLUGIN) : __("Day", DJS_EXTENSIONS_PLUGIN)) . '</th><th class="num">' . esc_html__("Visitors", DJS_EXTENSIONS_PLUGIN) . '</th><th class="num">' . esc_html__("Visits", DJS_EXTENSIONS_PLUGIN) . '</th><th class="num">' . esc_html__("Page views", DJS_EXTENSIONS_PLUGIN) . "</th>" . ($jetpack ? '<th class="num">' . esc_html__("Page views (Jetpack)", DJS_EXTENSIONS_PLUGIN) . "</th>" : "") . "</tr></thead><tbody>";
     foreach ($series as $row) {
-        echo "<tr><td>" . esc_html($row["label"]) . '</td><td class="num">' . esc_html(number_format_i18n($row["visitors"])) . '</td><td class="num">' . esc_html(number_format_i18n($row["visits"])) . '</td><td class="num">' . esc_html(number_format_i18n($row["views"])) . "</td></tr>";
+        echo "<tr><td>" . esc_html($row["label"]) . '</td><td class="num">' . esc_html(number_format_i18n($row["visitors"])) . '</td><td class="num">' . esc_html(number_format_i18n($row["visits"])) . '</td><td class="num">' . esc_html(number_format_i18n($row["views"])) . "</td>" . ($jetpack ? '<td class="num">' . esc_html(number_format_i18n($row["jetpack"])) . "</td>" : "") . "</tr>";
     }
     echo "</tbody></table></details></div>";
 
