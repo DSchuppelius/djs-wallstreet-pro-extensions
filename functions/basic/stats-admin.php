@@ -393,10 +393,13 @@ function djs_stats_chart(array $atts): string {
 function djs_stats_render_table(string $id, string $title, array $head, array $rows, array $f, int $limit): string {
     // phpcs:ignore WordPress.Security.NonceVerification.Recommended
     $more = isset($_GET["more"]) && $_GET["more"] === $id;
-    $link = static function (?string $more) use ($f, $id): string {
+    // $f["base"]: Adresse der Ansicht, wenn sie nicht im Dashboard der Seite liegt (Netzwerk)
+    $base = (string) ($f["base"] ?? admin_url("index.php"));
+    unset($f["base"]);
+    $link = static function (?string $more) use ($f, $id, $base): string {
         $url = isset($f["range"])
             ? djs_stats_url($f, $more === null ? [] : ["more" => $more])
-            : add_query_arg(array_filter($f + ["more" => $more], static fn($value): bool => $value !== null), admin_url("index.php"));
+            : add_query_arg(array_filter($f + ["more" => $more], static fn($value): bool => $value !== null), $base);
         return $url . "#djs-stats-" . $id;
     };
     $html = '<section class="djs-stats__card' . ($more ? " djs-stats__card--wide" : "") . '" id="djs-stats-' . esc_attr($id) . '"><h2>' . esc_html($title) . "</h2>";
