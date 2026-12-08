@@ -1,5 +1,13 @@
 ### Versionhistory
 
+#### Version 1.9.1:
+    1. Visitor statistics, country database: "The folder ... is not writable" although the
+       server can write there. The check relied on the file permissions, which say nothing
+       reliable on mounted network drives or with ACLs - now a file is really created. If
+       wp-content/uploads/djs-stats cannot be used, the upload folder of the site is taken
+       (filter djs_stats_geo_dirs, before: djs_stats_geo_dir); the message names the folders
+       that were tried
+
 #### Version 1.9.0:
     1. Visitor statistics without cookies and without third parties (Dashboard > Visitor
        statistics, off by default, switched on per site in its settings). Nothing is stored on
@@ -21,7 +29,7 @@
     4. The country is determined on the own server with the free database "IP to Country Lite"
        of DB-IP (CC BY 4.0), downloaded once a month to uploads/djs-stats; can be switched off.
        Filters: djs_stats_enabled, djs_stats_capability, djs_stats_client_ip (behind a proxy),
-       djs_stats_country, djs_stats_geo_dir
+       djs_stats_country, djs_stats_geo_dirs
     5. Suggested text for the privacy policy under Settings > Privacy > Policy guide; visits are
        deleted after 400 days (adjustable)
 
