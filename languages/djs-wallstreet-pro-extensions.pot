@@ -1025,3 +1025,49 @@ msgstr ""
 #: functions/basic/stats-admin.php
 msgid "Page views of all sites"
 msgstr ""
+
+#: functions/basic/stats-jetpack.php
+msgid "partly taken over from Jetpack"
+msgstr ""
+
+#: functions/basic/stats-jetpack.php
+msgid "taken over from Jetpack"
+msgstr ""
+
+#: functions/basic/stats-jetpack.php
+msgid "* according to Jetpack - nothing recorded or taken over here for this period; not part of the sum \"All sites\"."
+msgstr ""
+
+#: functions/basic/stats-jetpack.php
+msgid "Sites on which the statistics were never switched on show only the figures of Jetpack; sites with neither are missing. Click a site for its details and filters."
+msgstr ""
+
+#: functions/basic/stats-jetpack.php
+#, php-format
+msgid "Figures of %d months taken over from Jetpack. They are under \"Months and years\"."
+msgstr ""
+
+#: functions/basic/stats-jetpack.php
+#, php-format
+msgid "Figures taken over from Jetpack for %d sites."
+msgstr ""
+
+#: functions/basic/stats-jetpack.php
+msgid "Jetpack did not deliver any figures (module \"Stats\" off or site not connected)."
+msgstr ""
+
+#: functions/basic/stats-jetpack.php
+msgid "Take over figures from Jetpack"
+msgstr ""
+
+#: functions/basic/stats-jetpack.php
+msgid "Stores the page views and visitors per month that Jetpack has counted so far in the monthly statistics, so that the time before these statistics has figures too. They are incomplete - Jetpack counts only visitors who consented, and there are no pages, countries or durations - and are only shown for months in which nothing was recorded here, so nothing counts twice. Can be repeated at any time."
+msgstr ""
+
+#: functions/basic/stats-jetpack.php
+msgid "Here for all sites of the network at once, including those on which these statistics are switched off."
+msgstr ""
+
+#: functions/basic/stats-jetpack.php
+msgid "Take over figures from Jetpack for all sites"
+msgstr ""
