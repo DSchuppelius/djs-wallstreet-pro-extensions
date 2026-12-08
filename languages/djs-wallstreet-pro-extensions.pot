@@ -1135,3 +1135,7 @@ msgstr ""
 #: functions/plugin/plugin_setup.php functions/basic/iframe.php
 msgid "You can withdraw your consent at any time via the cookie symbol."
 msgstr ""
+
+#: functions/basic/iframe.php
+msgid "External content"
+msgstr ""

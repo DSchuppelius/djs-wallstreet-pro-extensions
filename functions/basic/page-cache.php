@@ -33,7 +33,8 @@
 // 4: kurze Knopftexte (1.19.0)
 // 5: kurzer Knopftext auch im Hinweis fuer eingebettete Inhalte (1.20.0)
 // 6: kurze Hinweistexte ueber und unter dem Knopf fuer eingebettete Inhalte (1.21.0)
-const DJS_EXTENSIONS_CACHE_RULES = 6;
+// 7: Ueberschrift "Externer Inhalt" im Hinweis fuer eingebettete Inhalte (1.21.1)
+const DJS_EXTENSIONS_CACHE_RULES = 7;
 const DJS_EXTENSIONS_CACHE_RULES_OPTION = "djs_extensions_cache_rules";
 const DJS_EXTENSIONS_CONSENT_COOKIES = ["scriptconsent_estatus", "cookieconsent_estatus"];
 const DJS_EXTENSIONS_CONSENT_VALUES = ["allow", "dismiss"];
