@@ -25,9 +25,11 @@
 //      jemand mit erfundenen Cookie-Werten beliebig viele Cache-Dateien erzeugen.
 // Ohne WP-Optimize bleibt das alles ohne Wirkung.
 
-// Hochzaehlen, wenn sich die Regeln aendern: Die Einstellungen von WP-Optimize werden dann einmal
-// neu geschrieben und der Cache geleert.
-const DJS_EXTENSIONS_CACHE_RULES = 1;
+// Hochzaehlen, wenn sich die Regeln aendern oder der Aufbau des Skript-Dialogs: Die Einstellungen
+// von WP-Optimize werden dann einmal neu geschrieben und der Cache geleert.
+// 2: Der Dialog steht nicht mehr offen im HTML und hat zwei Knoepfe (1.16.0) - gespeicherte Seiten
+//    zeigten sonst weiter den alten, offenen Dialog mit einer Fusszeile, die das Theme nicht mehr kennt.
+const DJS_EXTENSIONS_CACHE_RULES = 2;
 const DJS_EXTENSIONS_CACHE_RULES_OPTION = "djs_extensions_cache_rules";
 const DJS_EXTENSIONS_CONSENT_COOKIES = ["scriptconsent_estatus", "cookieconsent_estatus"];
 const DJS_EXTENSIONS_CONSENT_VALUES = ["allow", "dismiss"];
