@@ -150,6 +150,16 @@ function djs_stats_months_page(): void {
 
     /* translators: %d: Anzahl Tage */
     echo '<p class="djs-stats__filters">' . djs_stats_months_switch($base, $years) . '<span class="description">' . esc_html(sprintf(__("Single visits are kept for %d days and can be filtered in the evaluation. Everything older remains here as a summary per month.", DJS_EXTENSIONS_PLUGIN), $settings["retention"])) . "</span></p>"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+    // Vergleich mit Jetpack - auch fuer Monate und Jahre, in denen hier noch nichts erfasst wurde
+    $jetpack = array_filter(
+        djs_stats_jetpack_visits($years ? "year" : "month", $years ? 15 : 36, wp_date("Y-m-d")),
+        static fn(array $row): bool => $row["views"] > 0
+    );
+    $empty = ["visits" => 0, "visitors" => 0, "views" => 0, "bounces" => 0, "seconds" => 0];
+    foreach (array_keys($jetpack) as $period) {
+        $totals[(string) $period] = $totals[(string) $period] ?? $empty;
+    }
+    krsort($totals);
     if (!$totals) {
         echo "<p>" . esc_html__("No data yet.", DJS_EXTENSIONS_PLUGIN) . "</p>";
         return;
@@ -157,32 +167,49 @@ function djs_stats_months_page(): void {
 
     // Verlauf: hoechstens die letzten 36 Monate bzw. alle Jahre, aelteste links
     $shown = array_reverse($years ? $totals : array_slice($totals, 0, 36, true), true);
+    $values = [array_column($shown, "views"), array_column($shown, "visits")];
+    $legend = [__("Page views", DJS_EXTENSIONS_PLUGIN), __("Visits", DJS_EXTENSIONS_PLUGIN)];
+    if ($jetpack) {
+        $values[] = array_map(static fn($period): int => (int) ($jetpack[(string) $period]["views"] ?? 0), array_keys($shown));
+        $legend[] = __("Page views (Jetpack)", DJS_EXTENSIONS_PLUGIN);
+    }
     echo '<div class="djs-stats__chart djs-stats__chart--main">' . djs_stats_chart([ // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-        "type" => "bar",
+        // mit Jetpack: eigene Zahlen als Balken, Jetpack als Linie darueber
+        "type" => $jetpack ? "combo" : "bar",
+        "lines" => $jetpack ? "3" : "",
         "labels" => wp_json_encode(array_map(static fn($period): string => strlen((string) $period) === 7 ? date_i18n("M Y", strtotime($period . "-01 UTC")) : (string) $period, array_keys($shown))),
-        "values" => wp_json_encode([array_column($shown, "views"), array_column($shown, "visits")]),
-        "series" => wp_json_encode([__("Page views", DJS_EXTENSIONS_PLUGIN), __("Visits", DJS_EXTENSIONS_PLUGIN)]),
+        "values" => wp_json_encode($values),
+        "series" => wp_json_encode($legend),
         "title" => $years ? __("Years", DJS_EXTENSIONS_PLUGIN) : __("Months", DJS_EXTENSIONS_PLUGIN),
         "height" => "20rem",
-    ]) . "</div>";
+    ]) . ($jetpack ? djs_stats_jetpack_note() : "") . "</div>";
 
     // Abschnitte als Tabelle - ein Klick zeigt darunter die Auswertungen dieses Abschnitts
     $rows = [];
     $oldest = wp_date("Y-m-d", time() - $settings["retention"] * DAY_IN_SECONDS);
     foreach ($totals as $period => $t) {
         $period = (string) $period;
+        // Abschnitte, die nur Jetpack kennt: ohne eigene Zahlen und ohne Auswertungen
+        $own = $t["visits"] > 0;
+        $cells = $own ? [
+            number_format_i18n($t["visitors"]), number_format_i18n($t["visits"]), number_format_i18n($t["views"]),
+            number_format_i18n($t["views"] / $t["visits"], 2), djs_stats_percent($t["bounces"], $t["visits"]),
+            djs_stats_duration($t["seconds"] / $t["visits"]),
+        ] : ["–", "–", "–", "–", "–", "–"];
+        if ($jetpack) {
+            $cells[] = isset($jetpack[$period]) ? number_format_i18n($jetpack[$period]["views"]) : "–";
+        }
         $rows[] = [
             "label" => djs_stats_period_label($period),
-            "url" => add_query_arg(["by" => $years ? "year" : "month", "period" => $period], $base) . "#djs-stats-period",
+            "url" => $own ? add_query_arg(["by" => $years ? "year" : "month", "period" => $period], $base) . "#djs-stats-period" : "",
             "n" => $t["visits"],
-            "cells" => [
-                number_format_i18n($t["visitors"]), number_format_i18n($t["visits"]), number_format_i18n($t["views"]),
-                $t["visits"] ? number_format_i18n($t["views"] / $t["visits"], 2) : "–", djs_stats_percent($t["bounces"], $t["visits"]),
-                djs_stats_duration($t["visits"] ? $t["seconds"] / $t["visits"] : 0),
-            ],
+            "cells" => $cells,
         ];
     }
     $head = [$years ? __("Year", DJS_EXTENSIONS_PLUGIN) : __("Month", DJS_EXTENSIONS_PLUGIN), __("Visitors", DJS_EXTENSIONS_PLUGIN), __("Visits", DJS_EXTENSIONS_PLUGIN), __("Page views", DJS_EXTENSIONS_PLUGIN), __("Pages per visit", DJS_EXTENSIONS_PLUGIN), __("Bounce rate", DJS_EXTENSIONS_PLUGIN), __("Avg. duration", DJS_EXTENSIONS_PLUGIN)];
+    if ($jetpack) {
+        $head[] = __("Page views (Jetpack)", DJS_EXTENSIONS_PLUGIN);
+    }
     echo '<div class="djs-stats__grid djs-stats__grid--single">' . djs_stats_render_table("periods", $years ? __("Years", DJS_EXTENSIONS_PLUGIN) : __("Months", DJS_EXTENSIONS_PLUGIN), $head, $rows, [], PHP_INT_MAX) . "</div>"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 
     // Auswertungen des gewaehlten Abschnitts (ohne Auswahl: alles)

@@ -1088,3 +1088,11 @@ msgstr "Monate und Jahre"
 #: functions/basic/stats-admin.php
 msgid "To the evaluation"
 msgstr "Zur Auswertung"
+
+#: functions/basic/stats-jetpack.php
+msgid "Page views (Jetpack)"
+msgstr "Seitenaufrufe (Jetpack)"
+
+#: functions/basic/stats-jetpack.php
+msgid "Jetpack counts only visitors who consented and is shown for comparison - its figures are not added to the ones recorded here."
+msgstr "Jetpack zählt nur Besucher, die zugestimmt haben, und steht hier zum Vergleich - seine Zahlen werden nicht zu den hier erfassten addiert."

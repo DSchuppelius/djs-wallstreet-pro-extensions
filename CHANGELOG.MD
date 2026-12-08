@@ -1,5 +1,13 @@
 ### Versionhistory
 
+#### Version 1.11.0:
+    1. Visitor statistics: the page views counted by Jetpack as a line for comparison (with
+       the Jetpack module "Stats" active) - in the course of the evaluation per day, as long as
+       no filter is set (Jetpack only knows the whole site), and in "Months and years" per month
+       or year, also for the time before the own statistics were switched on. Jetpack counts
+       only visitors who consented; its figures stand beside the own ones and are never added.
+       Fetched from WordPress.com at most once an hour. Filter: djs_stats_jetpack
+
 #### Version 1.10.0:
     1. Visitor statistics: months and years. Single visits are still deleted after the set
        number of days (400 by default), but every month is summarised before and kept for good:
