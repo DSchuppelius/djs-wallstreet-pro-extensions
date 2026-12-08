@@ -39,7 +39,9 @@ if (!function_exists("djs_extensions_page_path")) {
 if (!function_exists("djs_consent_default_text")) {
     /**
      * Vorgabe der Hinweistexte ueber ("cookie_before") und unter ("cookie_after") dem Knopf fuer
-     * eingebettete Fremdinhalte - an einer Stelle fuer Einstellungen, Customizer und Ausgabe.
+     * eingebettete Fremdinhalte und des Textes im Dialog des Cookie-Symbols ("script_before";
+     * "script_cookie_before", wenn der Dialog auch fuer Fremdinhalte gilt) - an einer Stelle fuer
+     * Einstellungen, Customizer und Ausgabe.
      */
     function djs_consent_default_text(string $key): string {
         if ($key === "cookie_before") {
@@ -48,6 +50,12 @@ if (!function_exists("djs_consent_default_text")) {
         }
         if ($key === "cookie_after") {
             return esc_html__("The consent applies to all embedded content on this website. The link below opens the content directly at the provider.", DJS_EXTENSIONS_PLUGIN);
+        }
+        if ($key === "script_before" || $key === "script_cookie_before") {
+            $text = $key === "script_before"
+                ? esc_html__("This website uses scripts from external providers. If they are loaded, data such as your IP address is transmitted to the providers, who may set cookies. More about this:", DJS_EXTENSIONS_PLUGIN)
+                : esc_html__("This website uses scripts and embedded content from external providers. If they are loaded, data such as your IP address is transmitted to the providers, who may set cookies. More about this:", DJS_EXTENSIONS_PLUGIN);
+            return $text . ' <a href="' . djs_extensions_page_path(__("Privacy policy", DJS_EXTENSIONS_PLUGIN)) . '">' . esc_html__("Privacy policy", DJS_EXTENSIONS_PLUGIN) . '</a>.';
         }
         return "";
     }

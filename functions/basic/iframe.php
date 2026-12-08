@@ -48,10 +48,13 @@ function djs_consent_label(string $key): string {
 }
 
 /**
- * Hinweistext ueber oder unter dem Knopf fuer eingebettete Fremdinhalte. Die Vorgaben sind seit
- * 1.21.0 kurz; steht in den Einstellungen noch der fruehere lange Text (erkannt an seinem Anfang,
+ * Hinweistext ueber oder unter dem Knopf fuer eingebettete Fremdinhalte und Text im Dialog des
+ * Cookie-Symbols ("script_before"). Die Vorgaben sind kurz (Hinweis seit 1.21.0, Dialog seit
+ * 1.22.0); steht in den Einstellungen noch der fruehere lange Text (erkannt an seinem Anfang,
  * englisch oder uebersetzt), gilt ebenfalls die kurze Vorgabe. Eigene Texte bleiben. Unter dem
- * Knopf kommt bei der Vorgabe der Satz zum Widerruf dazu, wenn es das Cookie-Symbol gibt.
+ * Knopf kommt bei der Vorgabe der Satz zum Widerruf dazu, wenn es das Cookie-Symbol gibt; im
+ * Dialog der Satz, dass sich die Entscheidung dort aendern laesst. Gilt der Dialog auch fuer
+ * Fremdinhalte (cookieconsent_enabled), nennt die Vorgabe sie mit.
  */
 function djs_consent_text(string $key): string {
     $setup = Extensions_Plugin_Setup::instance();
@@ -59,12 +62,21 @@ function djs_consent_text(string $key): string {
     $old   = [
         "cookie_before" => "This hidden content may leave traces of third-party vendors on your computer when activated. Perhaps your user behavior could be analyzed via these traces. Please confirm the execution of the content by clicking on the button. On the following pages you can view further information on the use of data on this website:",
         "cookie_after"  => "Furthermore, you are aware that by activating the content, cookies can be set by third parties. In addition, you are aware that your data processing system interacts with the third-party service. This means that information from your system is transmitted to the third-party provider. If you follow the link below, cookies will probably also be set and data exchanged on the target website.",
+        "script_before" => "This site uses third-party program code that may allow conclusions to be drawn about your user behavior. Some of these program codes are loaded from external servers. We use this code to determine what content is of interest to you or to make the behavior and appearance of this website more pleasant for you. Would you like to support us and unlock these external scripts and styles? You can find more information about the use of data on these websites on the following pages:",
     ];
     if (!isset($old[$key])) {
         return $text;
     }
-    $default = djs_consent_default_text($key);
-    $plain   = static fn(string $html): string => trim(html_entity_decode(wp_strip_all_tags($html), ENT_QUOTES | ENT_HTML5, "UTF-8"));
+    $plain    = static fn(string $html): string => trim(html_entity_decode(wp_strip_all_tags($html), ENT_QUOTES | ENT_HTML5, "UTF-8"));
+    $default  = djs_consent_default_text($key);
+    $defaults = [$plain($default)];
+    if ($key === "script_before") {
+        // beide Fassungen gelten als Vorgabe, damit der Text dem Schalter fuer Fremdinhalte folgt
+        $defaults[] = $plain(djs_consent_default_text("script_cookie_before"));
+        if ($setup->get("cookieconsent_enabled")) {
+            $default = djs_consent_default_text("script_cookie_before");
+        }
+    }
     $have    = $plain($text);
     $is_old  = false;
     foreach ([$old[$key], translate($old[$key], DJS_EXTENSIONS_PLUGIN)] as $former) {
@@ -73,8 +85,11 @@ function djs_consent_text(string $key): string {
             $is_old = true;
         }
     }
-    if ($text !== "" && !$is_old && $have !== $plain($default)) {
+    if ($text !== "" && !$is_old && !in_array($have, $defaults, true)) {
         return $text;
+    }
+    if ($key === "script_before") {
+        $default .= " " . esc_html__("You can change your decision at any time via the cookie symbol.", DJS_EXTENSIONS_PLUGIN);
     }
     if ($key === "cookie_after" && $setup->get("scriptconsent_enabled")) {
         $default .= " " . esc_html__("You can withdraw your consent at any time via the cookie symbol.", DJS_EXTENSIONS_PLUGIN);

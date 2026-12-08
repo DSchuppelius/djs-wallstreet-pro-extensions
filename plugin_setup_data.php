@@ -43,7 +43,7 @@ class Extensions_Plugin_Setup extends Plugin_Setup {
             "cookie_link" => "Allow external content",
             "cookie_after" => "The consent applies to all embedded content on this website. The link below opens the content directly at the provider.",
 
-            "script_before" => 'This site uses third-party program code that may allow conclusions to be drawn about your user behavior. Some of these program codes are loaded from external servers. We use this code to determine what content is of interest to you or to make the behavior and appearance of this website more pleasant for you. Would you like to support us and unlock these external scripts and styles? You can find more information about the use of data on these websites on the following pages: <a href="/imprint">Imprint</a>, <a href="/privacy_policy">Privacy policy</a>. Do you have any further questions on this topic? Write me via the <a href="/"contact">contact form</a> or by e-mail (<a href="mailto:info@schuppelius.org" >info@schuppelius.org</a>)',
+            "script_before" => 'This website uses scripts from external providers. If they are loaded, data such as your IP address is transmitted to the providers, who may set cookies. More about this: <a href="/privacy_policy">Privacy policy</a>.',
             "script_link" => "Allow scripts",
             "noscript_link" => "Decline",
             // Knopfpaar des Dialogs, wenn auch Fremdinhalte abgefragt werden (cookieconsent_enabled)
@@ -60,7 +60,7 @@ class Extensions_Plugin_Setup extends Plugin_Setup {
             "cookie_link" => esc_html__("Allow external content", DJS_EXTENSIONS_PLUGIN),
             "cookie_after" => djs_consent_default_text("cookie_after"),
 
-            "script_before" => esc_html__("This site uses third-party program code that may allow conclusions to be drawn about your user behavior. Some of these program codes are loaded from external servers. We use this code to determine what content is of interest to you or to make the behavior and appearance of this website more pleasant for you. Would you like to support us and unlock these external scripts and styles? You can find more information about the use of data on these websites on the following pages:", DJS_EXTENSIONS_PLUGIN) . ' <a href="' . djs_extensions_page_path(__("Imprint", DJS_EXTENSIONS_PLUGIN)) . '">' . esc_html__("Imprint", DJS_EXTENSIONS_PLUGIN) . '</a>, <a href="' . djs_extensions_page_path(__("Privacy policy", DJS_EXTENSIONS_PLUGIN)) . '">' . esc_html__("Privacy policy", DJS_EXTENSIONS_PLUGIN) . '</a>. ' . esc_html__("Do you have any further questions on this topic? Write me via the", DJS_EXTENSIONS_PLUGIN).' <a href="' . djs_extensions_page_path(__("contact", DJS_EXTENSIONS_PLUGIN)) . '">' . esc_html__("contact form", DJS_EXTENSIONS_PLUGIN) . '</a> ' . esc_html__("or by e-mail", DJS_EXTENSIONS_PLUGIN) . ' (<a href="mailto:info@schuppelius.org" >info@schuppelius.org</a>)',
+            "script_before" => djs_consent_default_text("script_before"),
             "script_link" => esc_html__("Allow scripts", DJS_EXTENSIONS_PLUGIN),
             "noscript_link" => esc_html__("Decline", DJS_EXTENSIONS_PLUGIN),
             "script_cookie_link" => esc_html__("Allow scripts and external content", DJS_EXTENSIONS_PLUGIN),

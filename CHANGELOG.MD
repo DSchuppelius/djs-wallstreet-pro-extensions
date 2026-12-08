@@ -1,5 +1,14 @@
 ### Versionhistory
 
+#### Version 1.22.0:
+    1. Dialog of the cookie symbol: short heading "External scripts" ("External scripts and
+       content" when the dialog also covers embedded content) instead of "Third-party scripts",
+       and a short default text with a link to the privacy policy instead of the long paragraph.
+       Sites that still have the former long default stored get the short text as well; own
+       texts are kept
+    2. The notice for a post that needs external scripts and the tooltip of the cookie symbol
+       use the same wording. The page cache is emptied once
+
 #### Version 1.21.1:
     1. Notice for embedded third-party content in posts: the heading reads "External content"
        instead of "Third-party cookies" - it matches the button "Allow external content" and

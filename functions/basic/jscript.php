@@ -149,13 +149,20 @@ if ($current_setup->get("scriptconsent_enabled")) {
     add_action('wp_footer', function() {
         $pending = !isset($_COOKIE["scriptconsent_estatus"]) && !isWebBot() && djs_scriptconsent_blocked();
         $title   = $pending
-            ? __("Third-party scripts are switched off on this page. Click to decide.", DJS_EXTENSIONS_PLUGIN)
-            : __("Third-party scripts", DJS_EXTENSIONS_PLUGIN);
+            ? __("External scripts are switched off on this page. Click to decide.", DJS_EXTENSIONS_PLUGIN)
+            : djs_scriptconsent_title();
         echo '<div class="cookie-control' . ($pending ? ' is-pending' : '') . '"><button id="cookie-settings" class="not cookie-settings-btn material-icons"
                     type="button" title="' . esc_attr($title) . '" aria-label="' . esc_attr($title) . '"
                     aria-haspopup="dialog" aria-controls="script_fullscreen"
                     onclick="toggleScriptConsent();">cookie</button></div>';
     }, 1000);
+
+    // Ueberschrift des Dialogs und Beschriftung des Cookie-Symbols
+    function djs_scriptconsent_title(): string {
+        return Extensions_Plugin_Setup::instance()->get("cookieconsent_enabled")
+            ? __("External scripts and content", DJS_EXTENSIONS_PLUGIN)
+            : __("External scripts", DJS_EXTENSIONS_PLUGIN);
+    }
 
     function show_scriptconsent() {
         $setup       = Extensions_Plugin_Setup::instance();
@@ -164,13 +171,13 @@ if ($current_setup->get("scriptconsent_enabled")) {
         echo '<div id="script_fullscreen" role="dialog" aria-labelledby="script_title">';
 
         echo '<div class="title_row">';
-        echo '<h3 id="script_title">' . esc_html__("Third-party scripts", DJS_EXTENSIONS_PLUGIN) . '</h3>';
+        echo '<h3 id="script_title">' . esc_html(djs_scriptconsent_title()) . '</h3>';
         echo '<button type="button" class="not close material-icons"
                         aria-label="' . esc_attr__("Close", DJS_EXTENSIONS_PLUGIN) . '"
                         onclick="closeScriptConsent();">close</button>';
         echo '</div>';
 
-        echo '<p>' . wp_kses_post($setup->get("script_before")) . '</p>';
+        echo '<p>' . wp_kses_post(djs_consent_text("script_before")) . '</p>';
 
         // Zwei Knoepfe: erlauben oder ablehnen. Werden auch Fremdinhalte abgefragt (eingebettete
         // Videos und Karten, Gravatar), gelten beide fuer alles zusammen - fuer Gravatar gibt es im
