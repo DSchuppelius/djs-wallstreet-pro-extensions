@@ -1251,3 +1251,7 @@ msgstr "Ablehnen"
 #: functions/basic/jscript.php
 msgid "Allow scripts and external content"
 msgstr "Skripte und externe Inhalte erlauben"
+
+#: functions/basic/iframe.php
+msgid "Allow external content"
+msgstr "Externe Inhalte erlauben"
