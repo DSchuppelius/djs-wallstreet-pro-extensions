@@ -1,5 +1,12 @@
 ### Versionhistory
 
+#### Version 1.19.0:
+    1. Third-party scripts dialog: short button texts - "Allow scripts and external content"
+       (or "Allow scripts" if third-party content is not asked for) and "Decline" instead of
+       two long sentences, so both buttons fit next to each other. A site that still has the
+       former sentence stored unchanged gets the short text as well; own texts from the
+       Customizer stay as they are. The page cache is emptied once
+
 #### Version 1.18.0:
     1. Third-party scripts dialog: if third-party content is asked for as well (embedded videos
        and maps, Gravatar), "Yes" and "No" apply to both together again - scripts and content.
