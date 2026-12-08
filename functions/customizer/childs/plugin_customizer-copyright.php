@@ -79,7 +79,7 @@ class Plugin_Extension_Copyright_Customizer extends Plugin_Customizer {
         ]);
 
         $wp_customize->add_setting($this->theme_options_name . "[cookie_link]", [
-            "default" => esc_html__("Yes, I would like to activate the content on this page...", DJS_EXTENSIONS_PLUGIN),
+            "default" => esc_html__("Allow external content", DJS_EXTENSIONS_PLUGIN),
             "sanitize_callback" => "sanitize_text_field",
             "type" => "option",
         ]);
