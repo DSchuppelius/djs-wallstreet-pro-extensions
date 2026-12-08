@@ -1111,3 +1111,11 @@ msgstr ""
 #: functions/basic/jscript.php
 msgid "Third-party scripts are switched off on this page. Click to decide."
 msgstr ""
+
+#: functions/basic/jscript.php
+msgid "Decline"
+msgstr ""
+
+#: functions/basic/jscript.php
+msgid "Allow scripts and external content"
+msgstr ""

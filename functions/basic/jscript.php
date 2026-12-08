@@ -157,6 +157,32 @@ if ($current_setup->get("scriptconsent_enabled")) {
                     onclick="toggleScriptConsent();">cookie</button></div>';
     }, 1000);
 
+    /**
+     * Beschriftung eines Dialog-Knopfs. Die Vorgaben sind seit 1.19.0 kurz; steht in den
+     * Einstellungen noch der fruehere lange Satz (unveraendert uebernommen, englisch oder
+     * uebersetzt), gilt ebenfalls die kurze Vorgabe. Eigene Texte bleiben, wie sie sind.
+     */
+    function djs_scriptconsent_label(string $key): string {
+        $short = [
+            "script_link"          => __("Allow scripts", DJS_EXTENSIONS_PLUGIN),
+            "noscript_link"        => __("Decline", DJS_EXTENSIONS_PLUGIN),
+            "script_cookie_link"   => __("Allow scripts and external content", DJS_EXTENSIONS_PLUGIN),
+            "script_cookie_nolink" => __("Decline", DJS_EXTENSIONS_PLUGIN),
+        ];
+        $long = [
+            "script_link"          => "Yes, I would like to activate the external scripts on this page...",
+            "noscript_link"        => "No, I do not like to activate the external scripts on this page...",
+            "script_cookie_link"   => "Yes, I want to accept the third-party cookies, the external content and the external scripts.",
+            "script_cookie_nolink" => "No, I do not want to accept the third-party cookies, the external content and the external scripts.",
+        ];
+        $text = trim((string) Extensions_Plugin_Setup::instance()->get($key));
+        // translate(): die frueheren Saetze stehen weiter in der Sprachdatei
+        if ($text === "" || $text === $long[$key] || $text === translate($long[$key], DJS_EXTENSIONS_PLUGIN)) {
+            return $short[$key];
+        }
+        return $text;
+    }
+
     function show_scriptconsent() {
         $setup       = Extensions_Plugin_Setup::instance();
         $actual_link = esc_url(home_url(add_query_arg(null, null)));
@@ -178,8 +204,8 @@ if ($current_setup->get("scriptconsent_enabled")) {
         $all   = (bool) $setup->get("cookieconsent_enabled");
         $allow = $all ? "allowAllConsent();" : "allowScriptConsent();";
         $deny  = $all ? "denyAllConsent();" : "dismissScriptConsent();";
-        $yes   = (string) $setup->get($all ? "script_cookie_link" : "script_link");
-        $no    = (string) $setup->get($all ? "script_cookie_nolink" : "noscript_link");
+        $yes   = djs_scriptconsent_label($all ? "script_cookie_link" : "script_link");
+        $no    = djs_scriptconsent_label($all ? "script_cookie_nolink" : "noscript_link");
         echo '<form class="script center" action="' . $actual_link . '">';
         echo '<button class="btn ok" type="button" onclick="' . $allow . '">'
            . esc_html($yes) . '</button> ';

@@ -146,7 +146,7 @@ class Plugin_Extension_Copyright_Customizer extends Plugin_Customizer {
         ]);
 
         $wp_customize->add_setting($this->theme_options_name . "[script_link]", [
-            "default" => esc_html__("Yes, I would like to activate the external scripts on this page...", DJS_EXTENSIONS_PLUGIN),
+            "default" => esc_html__("Allow scripts", DJS_EXTENSIONS_PLUGIN),
             "sanitize_callback" => "sanitize_link_field",
             "type" => "option",
         ]);
@@ -158,7 +158,7 @@ class Plugin_Extension_Copyright_Customizer extends Plugin_Customizer {
         ]);
 
         $wp_customize->add_setting($this->theme_options_name . "[noscript_link]", [
-            "default" => esc_html__("No, I do not like to activate the external scripts on this page...", DJS_EXTENSIONS_PLUGIN),
+            "default" => esc_html__("Decline", DJS_EXTENSIONS_PLUGIN),
             "sanitize_callback" => "sanitize_link_field",
             "type" => "option",
         ]);
@@ -170,7 +170,7 @@ class Plugin_Extension_Copyright_Customizer extends Plugin_Customizer {
         ]);
 
         $wp_customize->add_setting($this->theme_options_name . "[script_cookie_link]", [
-            "default" => esc_html__("Yes, I want to accept the third-party cookies, the external content and the external scripts.", DJS_EXTENSIONS_PLUGIN),
+            "default" => esc_html__("Allow scripts and external content", DJS_EXTENSIONS_PLUGIN),
             "sanitize_callback" => "sanitize_link_field",
             "type" => "option",
         ]);
@@ -182,7 +182,7 @@ class Plugin_Extension_Copyright_Customizer extends Plugin_Customizer {
         ]);
 
         $wp_customize->add_setting($this->theme_options_name . "[script_cookie_nolink]", [
-            "default" => esc_html__("No, I do not want to accept the third-party cookies, the external content and the external scripts.", DJS_EXTENSIONS_PLUGIN),
+            "default" => esc_html__("Decline", DJS_EXTENSIONS_PLUGIN),
             "sanitize_callback" => "sanitize_link_field",
             "type" => "option",
         ]);
