@@ -172,15 +172,19 @@ if ($current_setup->get("scriptconsent_enabled")) {
 
         echo '<p>' . wp_kses_post($setup->get("script_before")) . '</p>';
 
-        // Zwei Knoepfe: Skripte erlauben oder ablehnen. Eingebettete Fremdinhalte (Videos, Karten)
-        // schaltet der Hinweis an Ort und Stelle im Beitrag frei (iframe.php); "Nein" nimmt auch
-        // diese Zustimmung zurueck - einen anderen Weg dafuer gibt es nicht.
-        $deny = $setup->get("cookieconsent_enabled") ? "denyAllConsent();" : "dismissScriptConsent();";
+        // Zwei Knoepfe: erlauben oder ablehnen. Werden auch Fremdinhalte abgefragt (eingebettete
+        // Videos und Karten, Gravatar), gelten beide fuer alles zusammen - fuer Gravatar gibt es im
+        // Beitrag keinen eigenen Hinweis, und zuruecknehmen laesst sich die Zustimmung nur hier.
+        $all   = (bool) $setup->get("cookieconsent_enabled");
+        $allow = $all ? "allowAllConsent();" : "allowScriptConsent();";
+        $deny  = $all ? "denyAllConsent();" : "dismissScriptConsent();";
+        $yes   = (string) $setup->get($all ? "script_cookie_link" : "script_link");
+        $no    = (string) $setup->get($all ? "script_cookie_nolink" : "noscript_link");
         echo '<form class="script center" action="' . $actual_link . '">';
-        echo '<button class="btn ok" type="button" onclick="allowScriptConsent();">'
-           . esc_html($setup->get("script_link")) . '</button> ';
+        echo '<button class="btn ok" type="button" onclick="' . $allow . '">'
+           . esc_html($yes) . '</button> ';
         echo '<button class="btn no" type="button" onclick="' . $deny . '">'
-           . esc_html($setup->get("noscript_link")) . '</button>';
+           . esc_html($no) . '</button>';
         echo '</form>';
         echo '</div>';
     }
