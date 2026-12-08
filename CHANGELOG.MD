@@ -1,5 +1,10 @@
 ### Versionhistory
 
+#### Version 1.19.2:
+    1. Visitor statistics, network view: referring websites according to Jetpack also leave out
+       subdomains of the network's own domains and Google's AMP copies of the own pages
+       (...cdn.ampproject.org)
+
 #### Version 1.19.1:
     1. Visitor statistics, network view: referring websites according to Jetpack no longer
        list the network's own domains - those are clicks between the own sites, not referrals

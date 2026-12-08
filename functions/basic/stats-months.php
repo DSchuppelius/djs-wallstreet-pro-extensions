@@ -340,10 +340,28 @@ function djs_stats_jetpack_tables(callable $rows, array $more): void {
     }
 }
 
+// Gehoert ein verweisender Host zum Netzwerk? $own: [Domain => true]. Dazu zaehlen die Domains
+// selbst, ihre Subdomains und Googles AMP-Kopien der eigenen Seiten
+// ("daniel--schuppelius-de.cdn.ampproject.org": Punkt wird "-", Bindestrich wird "--").
+function djs_stats_network_own_host(string $host, array $own): bool {
+    $suffix = ".cdn.ampproject.org";
+    if (strlen($host) > strlen($suffix) && substr($host, -strlen($suffix)) === $suffix) {
+        $label = substr($host, 0, -strlen($suffix));
+        $host = str_replace("\0", "-", str_replace("-", ".", str_replace("--", "\0", $label)));
+    }
+    foreach ($own as $domain => $unused) {
+        $domain = (string) $domain;
+        if ($domain !== "" && ($host === $domain || substr($host, -strlen($domain) - 1) === "." . $domain)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Aus Jetpack uebernommene Einzelheiten aller Seiten zusammen: [Schluessel => Aufrufe].
 // Seiten tragen die Domain davor, Verweise, Laender und Suchbegriffe werden addiert.
-// Verweise von den eigenen Domains des Netzwerks bleiben weg - das sind Klicks zwischen den
-// eigenen Seiten, keine fremden Verweise.
+// Verweise von den eigenen Domains des Netzwerks, ihren Subdomains und AMP-Kopien bleiben weg -
+// das sind Klicks zwischen den eigenen Seiten, keine fremden Verweise.
 function djs_stats_network_jetpack_rows(array $sites, string $dim, string $period, int $limit): array {
     global $wpdb;
     $sum = [];
@@ -360,7 +378,7 @@ function djs_stats_network_jetpack_rows(array $sites, string $dim, string $perio
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT k, SUM(views) views FROM " . djs_stats_table("months", (int) $site["id"]) . " WHERE dim = %s AND month LIKE %s GROUP BY k ORDER BY views DESC, k LIMIT 2000", $dim, $wpdb->esc_like($period) . "%"), ARRAY_A) as $row) {
             $key = $dim === "jp-page" ? $site["name"] . $row["k"] : (string) $row["k"];
-            if (isset($own[$key])) {
+            if ($own && djs_stats_network_own_host($key, $own)) {
                 continue;
             }
             $sum[$key] = ($sum[$key] ?? 0) + (int) $row["views"];
