@@ -103,23 +103,47 @@ function djs_stats_rollup(int $fresh = 0): void {
 // Aus Jetpack uebernommene Monate zaehlen nur, wo es keine eigene Zusammenfassung gibt - sie
 // liefern Aufrufe und Besucher; visits, bounces, seconds und own_views sind nur selbst Erfasstes,
 // imported ist die Zahl der uebernommenen Monate im Abschnitt.
+// Ausnahme ist der Startmonat der eigenen Erfassung: Er ist nur teilweise erfasst, deshalb gelten
+// dort die Aufrufe und Besucher von Jetpack, solange sie hoeher sind als die eigenen.
 // $years: Jahre statt Monate. $blog_id: Seite des Netzwerks.
 function djs_stats_month_totals(bool $years, ?int $blog_id = null): array {
     global $wpdb;
     $table = djs_stats_table("months", $blog_id);
-    $period = $years ? "LEFT(m.month, 4)" : "m.month";
-    $rows = $wpdb->get_results(
-        "SELECT $period period, SUM(IF(m.dim = 'total', m.visits, 0)) visits, SUM(m.visitors) visitors, SUM(m.views) views,"
-        . " SUM(IF(m.dim = 'total', m.bounces, 0)) bounces, SUM(IF(m.dim = 'total', m.seconds, 0)) seconds,"
-        . " SUM(IF(m.dim = 'total', m.views, 0)) own_views, SUM(m.dim = 'jetpack') imported"
-        . " FROM $table m WHERE m.dim = 'total' OR (m.dim = 'jetpack' AND NOT EXISTS (SELECT 1 FROM $table t WHERE t.month = m.month AND t.dim = 'total'))"
-        . " GROUP BY period ORDER BY period DESC",
-        ARRAY_A
-    );
-    $totals = [];
-    foreach ((array) $rows as $row) {
-        $totals[(string) $row["period"]] = array_map("intval", array_slice($row, 1));
+    $months = [];
+    foreach ((array) $wpdb->get_results("SELECT month, dim, visits, visitors, views, bounces, seconds FROM $table WHERE dim IN ('total', 'jetpack') ORDER BY month", ARRAY_A) as $row) {
+        $months[(string) $row["month"]][(string) $row["dim"]] = array_map("intval", array_slice($row, 2));
     }
+    $first = "";
+    foreach ($months as $month => $dims) {
+        if (isset($dims["total"])) {
+            $first = (string) $month;
+            break;
+        }
+    }
+    $totals = [];
+    foreach ($months as $month => $dims) {
+        $month = (string) $month;
+        $own = $dims["total"] ?? null;
+        $jetpack = $dims["jetpack"] ?? null;
+        $t = ["visits" => 0, "visitors" => 0, "views" => 0, "bounces" => 0, "seconds" => 0, "own_views" => 0, "imported" => 0];
+        if ($own) {
+            $t = ["visits" => $own["visits"], "visitors" => $own["visitors"], "views" => $own["views"], "bounces" => $own["bounces"], "seconds" => $own["seconds"], "own_views" => $own["views"], "imported" => 0];
+            if ($jetpack && $month === $first && $jetpack["views"] > $own["views"]) {
+                $t["views"] = $jetpack["views"];
+                $t["visitors"] = max($jetpack["visitors"], $own["visitors"]);
+                $t["imported"] = 1;
+            }
+        } elseif ($jetpack) {
+            $t["views"] = $jetpack["views"];
+            $t["visitors"] = $jetpack["visitors"];
+            $t["imported"] = 1;
+        }
+        $period = $years ? substr($month, 0, 4) : $month;
+        foreach ($t as $key => $value) {
+            $totals[$period][$key] = ($totals[$period][$key] ?? 0) + $value;
+        }
+    }
+    krsort($totals);
     return $totals;
 }
 

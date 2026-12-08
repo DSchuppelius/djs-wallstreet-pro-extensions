@@ -1,5 +1,11 @@
 ### Versionhistory
 
+#### Version 1.14.1:
+    1. Visitor statistics, months and years: in the month in which the own recording started,
+       the page views and visitors taken over from Jetpack apply as long as they are higher
+       than the own ones - the month is only partly recorded and looked far too small. Marked
+       "partly taken over from Jetpack"; visits, bounce rate and duration stay the own figures
+
 #### Version 1.14.0:
     1. Visitor statistics: take over figures from Jetpack (Settings > Visitor statistics, for
        all sites at once in the network administration). Stores the page views and visitors per
