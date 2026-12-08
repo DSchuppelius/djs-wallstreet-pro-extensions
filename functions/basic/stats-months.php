@@ -1,0 +1,304 @@
+<?php
+/*
+ * Created on   : Tue Dec 08 2026
+ * Author       : Daniel Jörg Schuppelius
+ * Author Uri   : https://schuppelius.org
+ * Filename     : stats-months.php
+ * License      : GNU General Public License v3 or later
+ * License Uri  : http://www.gnu.org/licenses/gpl.html
+ */
+
+// Monats- und Jahresstatistik der Besucherstatistik (stats.php).
+//
+// Die einzelnen Besuche werden nach der eingestellten Frist geloescht. Damit die Zahlen davor
+// nicht verloren gehen, wird jeder Monat zusammengefasst und dauerhaft aufbewahrt: Summen des
+// Monats und je Auswertung (Seiten, Herkunft, Land ...) die haeufigsten Eintraege. Aus den
+// Zusammenfassungen lassen sich Monate und Jahre zeigen, aber keine Filter mehr kombinieren -
+// das geht nur, solange die einzelnen Besuche noch da sind.
+//
+// Der laufende Monat wird taeglich (und beim Oeffnen der Ansicht hoechstens stuendlich) neu
+// zusammengefasst, ein abgelaufener Monat ein letztes Mal, bevor seine Besuche geloescht werden.
+
+const DJS_STATS_ROLLUP_OPTION = "djs_stats_rollup";
+// Auswertungen je Monat: Name => [Spalte des Besuchs, Hoechstzahl der Eintraege]
+const DJS_STATS_MONTH_DIMS = [
+    "channel" => ["channel", 20], "ref" => ["ref_host", 100], "campaign" => ["campaign", 50], "country" => ["country", 250],
+    "device" => ["device", 10], "browser" => ["browser", 30], "os" => ["os", 30], "lang" => ["lang", 100], "entry" => ["entry_path", 100],
+];
+const DJS_STATS_MONTH_PAGES = 200;
+
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
+
+// Fasst einen Monat (JJJJ-MM) aus den einzelnen Besuchen zusammen. $final: abgelaufener Monat -
+// ersetzt wird nur, wenn nicht schon mehr Besuche zusammengefasst sind, als noch vorhanden sind.
+function djs_stats_rollup_month(string $month, bool $final = false): void {
+    global $wpdb;
+    $visits = djs_stats_table("visits");
+    $views = djs_stats_table("views");
+    $months = djs_stats_table("months");
+    $from = $month . "-01";
+    $to = gmdate("Y-m-t", strtotime($from . " UTC"));
+    $sums = "COUNT(*) visits, COUNT(DISTINCT v.hash) visitors, COALESCE(SUM(v.views), 0) views, COALESCE(SUM(v.views = 1), 0) bounces, COALESCE(SUM(v.seconds), 0) seconds";
+    $total = $wpdb->get_row($wpdb->prepare("SELECT $sums FROM $visits v WHERE v.day BETWEEN %s AND %s", $from, $to), ARRAY_A);
+    if (!$total || (int) $total["visits"] === 0) {
+        return;
+    }
+    if ($final) {
+        $stored = (int) $wpdb->get_var($wpdb->prepare("SELECT visits FROM $months WHERE month = %s AND dim = 'total' AND k = ''", $month));
+        if ($stored > (int) $total["visits"]) {
+            return;
+        }
+    }
+    $rows = [["total", ""] + [2 => $total]];
+    foreach (DJS_STATS_MONTH_DIMS as $dim => [$column, $limit]) {
+        foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT v.$column k, $sums FROM $visits v WHERE v.day BETWEEN %s AND %s GROUP BY k ORDER BY visits DESC, k LIMIT %d", $from, $to, $limit), ARRAY_A) as $row) {
+            $rows[] = [$dim, (string) $row["k"], $row];
+        }
+    }
+    // Seiten: views = Aufrufe der Seite, visits = Besuche mit dieser Seite, seconds = Zeit auf der Seite
+    foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT p.path k, COUNT(*) views, COUNT(DISTINCT p.visit_id) visits, COALESCE(SUM(p.seconds), 0) seconds FROM $views p JOIN $visits v ON v.id = p.visit_id WHERE v.day BETWEEN %s AND %s AND p.kind <> '404' GROUP BY k ORDER BY views DESC, k LIMIT %d", $from, $to, DJS_STATS_MONTH_PAGES), ARRAY_A) as $row) {
+        $rows[] = ["page", (string) $row["k"], $row];
+    }
+    $wpdb->query($wpdb->prepare("DELETE FROM $months WHERE month = %s", $month));
+    foreach ($rows as [$dim, $key, $row]) {
+        $wpdb->insert($months, [
+            "month" => $month, "dim" => $dim, "k" => $key, "visits" => (int) $row["visits"], "visitors" => (int) ($row["visitors"] ?? 0),
+            "views" => (int) $row["views"], "bounces" => (int) ($row["bounces"] ?? 0), "seconds" => (int) $row["seconds"],
+        ]);
+    }
+}
+
+// Bringt die Zusammenfassungen auf den Stand der einzelnen Besuche.
+// $fresh: Sekunden, die die Zusammenfassung des laufenden Monats alt sein darf.
+function djs_stats_rollup(int $fresh = 0): void {
+    global $wpdb;
+    if (get_option(DJS_STATS_DB_OPTION) !== DJS_STATS_DB) {
+        return;
+    }
+    $state = get_option(DJS_STATS_ROLLUP_OPTION);
+    $state = is_array($state) ? $state : [];
+    $current = wp_date("Y-m");
+    $final = (string) ($state["final"] ?? "");
+    $changed = false;
+    foreach ((array) $wpdb->get_col("SELECT DISTINCT DATE_FORMAT(day, '%Y-%m') FROM " . djs_stats_table("visits") . " ORDER BY 1") as $month) {
+        $month = (string) $month;
+        if ($month < $current && $month > $final) {
+            djs_stats_rollup_month($month, true);
+            $state["final"] = $month;
+            $changed = true;
+        } elseif ($month === $current && (int) ($state["current"] ?? 0) <= time() - $fresh) {
+            djs_stats_rollup_month($month);
+            $state["current"] = time();
+            $changed = true;
+        }
+    }
+    if ($changed) {
+        update_option(DJS_STATS_ROLLUP_OPTION, $state, false);
+    }
+}
+
+// Zeitabschnitte mit ihren Summen, neueste zuerst: [Abschnitt => visits, visitors, views, bounces, seconds].
+// $years: Jahre statt Monate. $blog_id: Seite des Netzwerks.
+function djs_stats_month_totals(bool $years, ?int $blog_id = null): array {
+    global $wpdb;
+    $period = $years ? "LEFT(month, 4)" : "month";
+    $rows = $wpdb->get_results("SELECT $period period, SUM(visits) visits, SUM(visitors) visitors, SUM(views) views, SUM(bounces) bounces, SUM(seconds) seconds FROM " . djs_stats_table("months", $blog_id) . " WHERE dim = 'total' GROUP BY period ORDER BY period DESC", ARRAY_A);
+    $totals = [];
+    foreach ((array) $rows as $row) {
+        $totals[(string) $row["period"]] = array_map("intval", array_slice($row, 1));
+    }
+    return $totals;
+}
+
+// Eintraege einer Auswertung ueber einen Abschnitt ("" = alles, "JJJJ" oder "JJJJ-MM")
+function djs_stats_month_rows(string $dim, string $period, int $limit): array {
+    global $wpdb;
+    $order = $dim === "page" ? "views" : "visits";
+    return (array) $wpdb->get_results($wpdb->prepare("SELECT k, SUM(visits) visits, SUM(views) views, SUM(bounces) bounces, SUM(seconds) seconds FROM " . djs_stats_table("months") . " WHERE dim = %s AND month LIKE %s GROUP BY k ORDER BY $order DESC, k LIMIT %d", $dim, $wpdb->esc_like($period) . "%", $limit), ARRAY_A);
+}
+
+// phpcs:enable
+
+function djs_stats_period_label(string $period): string {
+    return strlen($period) === 7 ? date_i18n("F Y", strtotime($period . "-01 UTC")) : $period;
+}
+
+// Auswahl aus der Adresse: ["years" => bool, "period" => "" | "JJJJ" | "JJJJ-MM"]
+function djs_stats_months_request(): array {
+    // phpcs:disable WordPress.Security.NonceVerification.Recommended
+    $period = isset($_GET["period"]) && is_string($_GET["period"]) && preg_match("/^\\d{4}(-\\d{2})?$/", $_GET["period"]) ? $_GET["period"] : "";
+    return ["years" => isset($_GET["by"]) && $_GET["by"] === "year", "period" => $period];
+    // phpcs:enable
+}
+
+function djs_stats_months_switch(string $base, bool $years): string {
+    $html = "";
+    foreach (["month" => __("Months", DJS_EXTENSIONS_PLUGIN), "year" => __("Years", DJS_EXTENSIONS_PLUGIN)] as $by => $label) {
+        $html .= '<a class="button' . (($by === "year") === $years ? " button-primary" : "") . '" href="' . esc_url(add_query_arg("by", $by, $base)) . '">' . esc_html($label) . "</a> ";
+    }
+    return $html;
+}
+
+// Ansicht "Monate und Jahre" einer Seite
+function djs_stats_months_page(): void {
+    djs_stats_rollup(HOUR_IN_SECONDS);
+    $request = djs_stats_months_request();
+    $years = $request["years"];
+    $base = add_query_arg(["page" => "djs-stats", "view" => "months"], admin_url("index.php"));
+    $totals = djs_stats_month_totals($years);
+    $settings = djs_stats_settings();
+
+    /* translators: %d: Anzahl Tage */
+    echo '<p class="djs-stats__filters">' . djs_stats_months_switch($base, $years) . '<span class="description">' . esc_html(sprintf(__("Single visits are kept for %d days and can be filtered in the evaluation. Everything older remains here as a summary per month.", DJS_EXTENSIONS_PLUGIN), $settings["retention"])) . "</span></p>"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+    if (!$totals) {
+        echo "<p>" . esc_html__("No data yet.", DJS_EXTENSIONS_PLUGIN) . "</p>";
+        return;
+    }
+
+    // Verlauf: hoechstens die letzten 36 Monate bzw. alle Jahre, aelteste links
+    $shown = array_reverse($years ? $totals : array_slice($totals, 0, 36, true), true);
+    echo '<div class="djs-stats__chart djs-stats__chart--main">' . djs_stats_chart([ // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+        "type" => "bar",
+        "labels" => wp_json_encode(array_map(static fn($period): string => strlen((string) $period) === 7 ? date_i18n("M Y", strtotime($period . "-01 UTC")) : (string) $period, array_keys($shown))),
+        "values" => wp_json_encode([array_column($shown, "views"), array_column($shown, "visits")]),
+        "series" => wp_json_encode([__("Page views", DJS_EXTENSIONS_PLUGIN), __("Visits", DJS_EXTENSIONS_PLUGIN)]),
+        "title" => $years ? __("Years", DJS_EXTENSIONS_PLUGIN) : __("Months", DJS_EXTENSIONS_PLUGIN),
+        "height" => "20rem",
+    ]) . "</div>";
+
+    // Abschnitte als Tabelle - ein Klick zeigt darunter die Auswertungen dieses Abschnitts
+    $rows = [];
+    $oldest = wp_date("Y-m-d", time() - $settings["retention"] * DAY_IN_SECONDS);
+    foreach ($totals as $period => $t) {
+        $period = (string) $period;
+        $rows[] = [
+            "label" => djs_stats_period_label($period),
+            "url" => add_query_arg(["by" => $years ? "year" : "month", "period" => $period], $base) . "#djs-stats-period",
+            "n" => $t["visits"],
+            "cells" => [
+                number_format_i18n($t["visitors"]), number_format_i18n($t["visits"]), number_format_i18n($t["views"]),
+                $t["visits"] ? number_format_i18n($t["views"] / $t["visits"], 2) : "–", djs_stats_percent($t["bounces"], $t["visits"]),
+                djs_stats_duration($t["visits"] ? $t["seconds"] / $t["visits"] : 0),
+            ],
+        ];
+    }
+    $head = [$years ? __("Year", DJS_EXTENSIONS_PLUGIN) : __("Month", DJS_EXTENSIONS_PLUGIN), __("Visitors", DJS_EXTENSIONS_PLUGIN), __("Visits", DJS_EXTENSIONS_PLUGIN), __("Page views", DJS_EXTENSIONS_PLUGIN), __("Pages per visit", DJS_EXTENSIONS_PLUGIN), __("Bounce rate", DJS_EXTENSIONS_PLUGIN), __("Avg. duration", DJS_EXTENSIONS_PLUGIN)];
+    echo '<div class="djs-stats__grid djs-stats__grid--single">' . djs_stats_render_table("periods", $years ? __("Years", DJS_EXTENSIONS_PLUGIN) : __("Months", DJS_EXTENSIONS_PLUGIN), $head, $rows, [], PHP_INT_MAX) . "</div>"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+
+    // Auswertungen des gewaehlten Abschnitts (ohne Auswahl: alles)
+    $period = $request["period"];
+    echo '<h2 id="djs-stats-period">' . esc_html($period === "" ? __("All time", DJS_EXTENSIONS_PLUGIN) : djs_stats_period_label($period)) . "</h2>";
+    if ($period !== "") {
+        echo '<p><a class="button" href="' . esc_url(add_query_arg("by", $years ? "year" : "month", $base)) . '">' . esc_html__("Show all time", DJS_EXTENSIONS_PLUGIN) . "</a> ";
+        $from = strlen($period) === 7 ? $period . "-01" : $period . "-01-01";
+        $to = strlen($period) === 7 ? gmdate("Y-m-t", strtotime($from . " UTC")) : $period . "-12-31";
+        if ($from >= $oldest) {
+            echo '<a class="button" href="' . esc_url(add_query_arg(["page" => "djs-stats", "range" => "custom", "from" => $from, "to" => min($to, wp_date("Y-m-d"))], admin_url("index.php"))) . '">' . esc_html__("Open in the evaluation with filters", DJS_EXTENSIONS_PLUGIN) . "</a>";
+        }
+        echo "</p>";
+    }
+    $names = djs_stats_filter_names();
+    $titles = [
+        "page" => __("Pages", DJS_EXTENSIONS_PLUGIN), "entry" => __("Entry pages", DJS_EXTENSIONS_PLUGIN), "channel" => __("Source", DJS_EXTENSIONS_PLUGIN),
+        "ref" => __("Referring websites", DJS_EXTENSIONS_PLUGIN), "campaign" => __("Campaigns", DJS_EXTENSIONS_PLUGIN), "country" => __("Countries", DJS_EXTENSIONS_PLUGIN),
+        "lang" => __("Languages", DJS_EXTENSIONS_PLUGIN), "device" => __("Devices", DJS_EXTENSIONS_PLUGIN), "browser" => __("Browsers", DJS_EXTENSIONS_PLUGIN),
+        "os" => __("Operating systems", DJS_EXTENSIONS_PLUGIN),
+    ];
+    echo '<div class="djs-stats__grid">';
+    foreach ($titles as $dim => $title) {
+        $limit = djs_stats_limit("m-" . $dim);
+        $rows = [];
+        foreach (djs_stats_month_rows($dim, $period, $limit) as $row) {
+            $visits = (int) $row["visits"];
+            $views = (int) $row["views"];
+            $rows[] = [
+                "label" => in_array($dim, ["page", "entry"], true) ? (string) $row["k"] : djs_stats_label($dim, (string) $row["k"]),
+                "n" => $dim === "page" ? $views : $visits,
+                "cells" => $dim === "page"
+                    ? [number_format_i18n($views), number_format_i18n($visits), djs_stats_duration($views ? (int) $row["seconds"] / $views : 0)]
+                    : [number_format_i18n($visits), djs_stats_percent((int) $row["bounces"], $visits), djs_stats_duration($visits ? (int) $row["seconds"] / $visits : 0)],
+            ];
+        }
+        $head = $dim === "page"
+            ? [__("Page", DJS_EXTENSIONS_PLUGIN), __("Views", DJS_EXTENSIONS_PLUGIN), __("Visits", DJS_EXTENSIONS_PLUGIN), __("Avg. time", DJS_EXTENSIONS_PLUGIN)]
+            : [$names[$dim], __("Visits", DJS_EXTENSIONS_PLUGIN), __("Bounce rate", DJS_EXTENSIONS_PLUGIN), __("Avg. duration", DJS_EXTENSIONS_PLUGIN)];
+        // "Alle anzeigen" bleibt in dieser Ansicht und beim gewaehlten Abschnitt
+        $more = ["page" => "djs-stats", "view" => "months", "by" => $years ? "year" : "month", "period" => $period === "" ? null : $period];
+        echo djs_stats_render_table("m-" . $dim, $title, $head, $rows, $more, $limit); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+    }
+    echo "</div>";
+}
+
+// Netzwerk: Monate bzw. Jahre aller Seiten, gestapelt
+function djs_stats_network_months(): void {
+    global $wpdb;
+    $years = djs_stats_months_request()["years"];
+    $base = add_query_arg(["page" => "djs-stats-network", "view" => "months"], network_admin_url("index.php"));
+    echo '<p class="djs-stats__filters">' . djs_stats_months_switch($base, $years) . '<span class="description">' . esc_html__("Monthly summaries of the sites, updated daily.", DJS_EXTENSIONS_PLUGIN) . "</span></p>"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+    $sites = [];
+    $periods = [];
+    foreach (get_sites(["number" => 500, "deleted" => 0, "archived" => 0, "spam" => 0, "orderby" => "id"]) as $site) {
+        $blog_id = (int) $site->blog_id;
+        $table = djs_stats_table("months", $blog_id);
+        if ($wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s", $wpdb->esc_like($table))) !== $table) {
+            continue;
+        }
+        $totals = djs_stats_month_totals($years, $blog_id);
+        $sites[] = [
+            "name" => $site->domain . ($site->path !== "/" ? untrailingslashit($site->path) : ""),
+            "url" => add_query_arg(["page" => "djs-stats", "view" => "months", "by" => $years ? "year" : "month"], get_admin_url($blog_id, "index.php")),
+            "totals" => $totals,
+        ];
+        $periods += array_fill_keys(array_keys($totals), true);
+    }
+    if (!$periods) {
+        echo "<p>" . esc_html__("No data yet.", DJS_EXTENSIONS_PLUGIN) . "</p>";
+        return;
+    }
+    krsort($periods);
+    $shown = array_reverse(array_map("strval", array_keys($years ? $periods : array_slice($periods, 0, 36, true))));
+    // Farben fuer acht Reihen: Seiten in fester Reihenfolge, ab der achten zusammengefasst
+    $series = [];
+    foreach ($sites as $i => $site) {
+        $slot = count($sites) > 8 && $i >= 7 ? 7 : $i;
+        $series[$slot]["name"] = $slot === 7 && count($sites) > 8 ? __("Other sites", DJS_EXTENSIONS_PLUGIN) : $site["name"];
+        foreach ($shown as $n => $period) {
+            $series[$slot]["data"][$n] = ($series[$slot]["data"][$n] ?? 0) + ($site["totals"][$period]["visits"] ?? 0);
+        }
+    }
+    echo '<div class="djs-stats__chart djs-stats__chart--main">' . djs_stats_chart([ // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+        "type" => "bar",
+        "stacked" => "1",
+        "labels" => wp_json_encode(array_map(static fn(string $period): string => strlen($period) === 7 ? date_i18n("M Y", strtotime($period . "-01 UTC")) : $period, $shown)),
+        "values" => wp_json_encode(array_column($series, "data")),
+        "series" => wp_json_encode(array_column($series, "name")),
+        "title" => __("Visits of all sites", DJS_EXTENSIONS_PLUGIN),
+        "height" => "22rem",
+    ]) . "</div>";
+
+    // Tabelle: je Abschnitt die Besuche der Seiten und die Summe
+    $head = [$years ? __("Year", DJS_EXTENSIONS_PLUGIN) : __("Month", DJS_EXTENSIONS_PLUGIN)];
+    foreach ($sites as $site) {
+        $head[] = $site["name"];
+    }
+    $head[] = __("All sites", DJS_EXTENSIONS_PLUGIN);
+    $rows = [];
+    foreach (array_keys($periods) as $period) {
+        $period = (string) $period;
+        $cells = [];
+        $sum = 0;
+        foreach ($sites as $site) {
+            $visits = (int) ($site["totals"][$period]["visits"] ?? 0);
+            $sum += $visits;
+            $cells[] = number_format_i18n($visits);
+        }
+        $cells[] = number_format_i18n($sum);
+        $rows[] = ["label" => djs_stats_period_label($period), "n" => $sum, "cells" => $cells];
+    }
+    echo '<div class="djs-stats__grid djs-stats__grid--single">' . djs_stats_render_table("periods", __("Visits", DJS_EXTENSIONS_PLUGIN), $head, $rows, [], PHP_INT_MAX) . "</div>"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+    echo '<p class="description">';
+    foreach ($sites as $site) {
+        echo '<a href="' . esc_url($site["url"]) . '">' . esc_html($site["name"]) . "</a> &nbsp; ";
+    }
+    echo "</p>";
+}

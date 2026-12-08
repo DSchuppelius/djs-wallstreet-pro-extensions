@@ -24,9 +24,9 @@
 // Aus der IP-Adresse wird nur das Land bestimmt (stats-geo.php, auf dem eigenen Server).
 //
 // Je Seite des Netzwerks eigene Tabellen (Praefix der Seite). Abgeschaltet, bis es unter
-// Dashboard > Besucherstatistik > Einstellungen eingeschaltet wird.
+// Einstellungen > Besucherstatistik eingeschaltet wird.
 
-const DJS_STATS_DB = "1";
+const DJS_STATS_DB = "2";
 const DJS_STATS_OPTION = "djs_stats";
 const DJS_STATS_DB_OPTION = "djs_stats_db";
 const DJS_STATS_SALT_OPTION = "djs_stats_salt";
@@ -98,13 +98,28 @@ function djs_stats_install(): void {
         KEY visit_id (visit_id),
         KEY path (path)
     ) $charset;");
+    // Zusammenfassung je Monat (stats-months.php): dim "total" = Summen des Monats, sonst je
+    // Auswertung (page, channel, country ...) ein Eintrag k
+    dbDelta("CREATE TABLE " . djs_stats_table("months") . " (
+        month char(7) NOT NULL DEFAULT '',
+        dim varchar(10) NOT NULL DEFAULT '',
+        k varchar(191) NOT NULL DEFAULT '',
+        visits int(10) unsigned NOT NULL DEFAULT 0,
+        visitors int(10) unsigned NOT NULL DEFAULT 0,
+        views int(10) unsigned NOT NULL DEFAULT 0,
+        bounces int(10) unsigned NOT NULL DEFAULT 0,
+        seconds bigint(20) unsigned NOT NULL DEFAULT 0,
+        PRIMARY KEY  (month,dim,k)
+    ) $charset;");
     update_option(DJS_STATS_DB_OPTION, DJS_STATS_DB);
 }
 
 // Tabellen und taeglicher Termin entstehen je Seite, sobald die Statistik dort eingeschaltet ist.
 add_action("init", function (): void {
     $enabled = djs_stats_enabled();
-    if ($enabled && get_option(DJS_STATS_DB_OPTION) !== DJS_STATS_DB) {
+    // auch nach dem Abschalten: vorhandene Tabellen bleiben auf dem Stand des Plugins
+    $installed = get_option(DJS_STATS_DB_OPTION);
+    if (($enabled || $installed) && $installed !== DJS_STATS_DB) {
         djs_stats_install();
     }
     $next = wp_next_scheduled(DJS_STATS_CRON);
@@ -115,10 +130,13 @@ add_action("init", function (): void {
     }
 }, 20);
 
-// Taeglich: alte Besuche loeschen, alte Zufallswerte verwerfen, Laenderdatenbank erneuern.
+// Taeglich: Monate zusammenfassen, danach alte Besuche loeschen, alte Zufallswerte verwerfen,
+// Laenderdatenbank erneuern.
 add_action(DJS_STATS_CRON, function (): void {
     global $wpdb;
     if (get_option(DJS_STATS_DB_OPTION) === DJS_STATS_DB) {
+        // erst zusammenfassen: was gleich geloescht wird, bleibt als Monatswert erhalten
+        djs_stats_rollup();
         $settings = djs_stats_settings();
         $oldest = wp_date("Y-m-d", time() - $settings["retention"] * DAY_IN_SECONDS);
         $visits = djs_stats_table("visits");

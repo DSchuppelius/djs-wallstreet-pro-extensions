@@ -1,5 +1,18 @@
 ### Versionhistory
 
+#### Version 1.10.0:
+    1. Visitor statistics: months and years. Single visits are still deleted after the set
+       number of days (400 by default), but every month is summarised before and kept for good:
+       its totals and, per evaluation, the most frequent entries (pages, entry pages, source,
+       referring websites, campaigns, countries, languages, devices, browsers, operating
+       systems). New tab "Months and years" with a chart and a table per month or year; a
+       click on a month or year shows its evaluations. Filters can only be combined as long as
+       the single visits exist - months within that time link to the evaluation
+    2. Network administration: the same tab for all sites of the network - visits per month or
+       year stacked per site, with a column per site and their sum
+    3. The settings of the visitor statistics moved to Settings > Visitor statistics; the
+       evaluation links there
+
 #### Version 1.9.1:
     1. Visitor statistics, country database: "The folder ... is not writable" although the
        server can write there. The check relied on the file permissions, which say nothing

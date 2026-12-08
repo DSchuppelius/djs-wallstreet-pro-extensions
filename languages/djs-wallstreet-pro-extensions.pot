@@ -895,3 +895,64 @@ msgstr ""
 #, php-format
 msgid "The file %s could not be written."
 msgstr ""
+
+#: functions/basic/stats-months.php
+msgid "Months"
+msgstr ""
+
+#: functions/basic/stats-months.php
+msgid "Years"
+msgstr ""
+
+#: functions/basic/stats-months.php
+msgid "Month"
+msgstr ""
+
+#: functions/basic/stats-months.php
+msgid "Year"
+msgstr ""
+
+#: functions/basic/stats-months.php
+msgid "No data yet."
+msgstr ""
+
+#: functions/basic/stats-months.php
+msgid "All time"
+msgstr ""
+
+#: functions/basic/stats-months.php
+msgid "Show all time"
+msgstr ""
+
+#: functions/basic/stats-months.php
+#, php-format
+msgid "Single visits are kept for %d days and can be filtered in the evaluation. Everything older remains here as a summary per month."
+msgstr ""
+
+#: functions/basic/stats-months.php
+msgid "Open in the evaluation with filters"
+msgstr ""
+
+#: functions/basic/stats-months.php
+msgid "Monthly summaries of the sites, updated daily."
+msgstr ""
+
+#: functions/basic/stats-months.php
+msgid "All sites"
+msgstr ""
+
+#: functions/basic/stats-months.php
+msgid "Older visits remain as a summary per month (Months and years)."
+msgstr ""
+
+#: functions/basic/stats-months.php
+msgid "Evaluation"
+msgstr ""
+
+#: functions/basic/stats-months.php
+msgid "Months and years"
+msgstr ""
+
+#: functions/basic/stats-admin.php
+msgid "To the evaluation"
+msgstr ""
