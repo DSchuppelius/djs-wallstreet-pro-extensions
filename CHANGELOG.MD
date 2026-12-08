@@ -1,5 +1,10 @@
 ### Versionhistory
 
+#### Version 1.17.1:
+    1. Page cache (WP-Optimize): is emptied once after the update, as soon as an administrator
+       opens the backend of a site. Pages stored before 1.16.0 still contained the old dialog -
+       open and with four buttons - which the current theme no longer styles
+
 #### Version 1.17.0:
     1. Visitor statistics, network view "Months and years": the details taken over from Jetpack
        (pages, referring websites, countries, search terms) for all sites together - pages with
