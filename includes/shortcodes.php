@@ -11,6 +11,17 @@
 require_once "shortcodes_div.php";
 require_once "shortcodes_jetpack.php";
 
+// Datum aus einem Kurzcode; null, wenn es keins ist. new DateTime() wirft dann eine Ausnahme, und ein
+// Tippfehler im Beitrag wuerde die ganze Seite beenden.
+function djs_shortcode_date($value): ?DateTime {
+    $value = trim((string) $value);
+    try {
+        return $value === "" ? null : new DateTime($value);
+    } catch (Exception $e) {
+        return null;
+    }
+}
+
 function ageOF($atts, $content = null) {
     $current_setup = Extensions_Plugin_Setup::instance();
 
@@ -28,13 +39,14 @@ function ageOF($atts, $content = null) {
 
     ], $atts));
 
-    $from_date = null;
-    $to_date = null;
+    if (empty($begin) && strtotime((string) $content)) $begin = $content;
 
-    if (empty($begin) && strtotime($content)) $begin = $content;
-    if (empty($end) || $end == "now") $to_date = new DateTime();
+    $from_date = djs_shortcode_date($begin);
+    $to_date = djs_shortcode_date(empty($end) ? "now" : $end);
 
-    $from_date = new DateTime($begin);
+    // Ohne gueltige Daten lieber nichts als eine falsche Zahl.
+    if (!$from_date || !$to_date) return "";
+
     $age = $from_date->diff($to_date);
 
     return $date ? sprintf("%s - %s (%s)", $from_date->format($dateformat), $to_date->format($dateformat), $age->format($fullageformat)) : $age->format($ageformat);

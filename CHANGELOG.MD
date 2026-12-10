@@ -1,5 +1,10 @@
 ### Versionhistory
 
+#### Version 1.22.2:
+    1. Shortcode [age]: an invalid or missing date no longer stops the whole page with an error,
+       the shortcode stays empty instead
+    2. Fixed: [age] with a fixed end date (end="31.08.2018") stopped the page with an error
+
 #### Version 1.22.1:
     1. Visitor statistics, network settings: a changed value under "The same settings for all
        sites" (delete visits after, Do Not Track, country) is now saved for all sites even
