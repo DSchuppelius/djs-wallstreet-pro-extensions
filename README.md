@@ -6,7 +6,7 @@
 ## Developing
 
 -   **Contributors:** DSchuppelius
--   **Version:** 1.22.2
+-   **Version:** 1.22.3
 -   **Requires at least:** 5.3
 -   **Tested up to:** 6.0
 -   **Requires PHP:** 5.6
@@ -18,3 +18,10 @@
 
 A Plugin to extend the theme DJS-Wallstreet-Pro
 
+## Tests
+
+PHP tests run on the command line without a database. They load only the plain helper files of
+the WordPress installation the plugin lives in (or of the directory given as first argument):
+
+    php tests/shortcodes.test.php [wordpress-directory]
+    php tests/stats.test.php [wordpress-directory]

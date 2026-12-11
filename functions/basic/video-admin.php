@@ -8,6 +8,8 @@
  * License Uri  : http://www.gnu.org/licenses/gpl.html
  */
 
+defined('ABSPATH') or die('Hm, Are you ok?');
+
 // Uebersicht im Backend: Beitraege mit Videos, die es beim Anbieter nicht mehr gibt oder die er
 // nicht einbetten laesst (Werkzeuge > Videos pruefen).
 //

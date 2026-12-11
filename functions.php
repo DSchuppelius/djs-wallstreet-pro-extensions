@@ -8,6 +8,8 @@
  * License Uri  : http://www.gnu.org/licenses/gpl.html
  */
 
+defined('ABSPATH') or die('Hm, Are you ok?');
+
 if (!defined('DJS_EXTENSIONS_PLUGIN_DIR')) {
     define("DJS_EXTENSIONS_PLUGIN", dirname(plugin_basename( __FILE__ )));
     define("DJS_EXTENSIONS_PLUGIN_DIR", plugin_dir_path(__FILE__));

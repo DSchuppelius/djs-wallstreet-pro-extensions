@@ -1,5 +1,32 @@
 ### Versionhistory
 
+#### Version 1.22.3:
+    1. Security: the shortcodes [div], [column], [iframe], [paypal_donation], [age], [jp_bf_count]
+       and [ak_spam_count] put their values into the page unchecked. Authors and contributors
+       (in a network also editors and administrators of a site, who may not use own scripts)
+       could add event attributes such as onmouseover or a javascript: address and so run
+       script code for every visitor. Classes, ids and sizes are now cleaned word by word, style
+       goes through the same CSS check as in the post text, [iframe] only accepts http(s)
+       addresses, the PayPal button id only letters and digits, and [age] prints plain text
+    2. Security: the notice before embedded content showed the address of the content as it came
+       from the provider (oEmbed). An address with encoded quotes could add own attributes to
+       the link. The link, the form address and the two notice texts are now escaped; the
+       notice texts keep links only, without event attributes or style
+    3. Visitor statistics: new visits are limited per hour - 30 per IP address (IPv6: per /64
+       network) and 3000 per site (filters djs_stats_new_visits_per_ip and
+       djs_stats_new_visits_per_site, 0 = no limit). Before, a script with changing browser ids
+       could fill the tables without end. Running visits keep counting. The counters hold only
+       a hash, not the IP address
+    4. Visitor statistics: a custom period ends today and reaches back at most as far as single
+       visits are kept (older ones are under "Months and years")
+    5. Preview images and availability checks of videos fetch only public addresses
+       (wp_safe_remote_get), also after a redirect
+    6. [jp_bf_count] and [ak_spam_count] no longer stop the page when no other plugin has loaded
+       the plugin functions of WordPress
+    7. Every PHP file stops when it is called directly instead of through WordPress
+    8. Tests for shortcodes, the notice before embedded content and the statistics limits
+       (tests/, see README)
+
 #### Version 1.22.2:
     1. Shortcode [age]: an invalid or missing date no longer stops the whole page with an error,
        the shortcode stays empty instead

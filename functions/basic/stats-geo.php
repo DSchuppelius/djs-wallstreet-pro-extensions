@@ -8,6 +8,8 @@
  * License Uri  : http://www.gnu.org/licenses/gpl.html
  */
 
+defined('ABSPATH') or die('Hm, Are you ok?');
+
 // Land eines Besuchers fuer die Besucherstatistik (stats.php) - auf dem eigenen Server bestimmt,
 // die IP-Adresse geht an niemanden.
 //

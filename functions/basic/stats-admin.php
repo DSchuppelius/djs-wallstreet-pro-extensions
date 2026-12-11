@@ -8,6 +8,8 @@
  * License Uri  : http://www.gnu.org/licenses/gpl.html
  */
 
+defined('ABSPATH') or die('Hm, Are you ok?');
+
 // Auswertung der Besucherstatistik (stats.php): Dashboard > Besucherstatistik.
 // Einstellungen: Einstellungen > Besucherstatistik.
 //
@@ -84,7 +86,12 @@ function djs_stats_filters(): array {
     $valid = static fn(?string $date): bool => $date !== null && (bool) preg_match("/^\\d{4}-\\d{2}-\\d{2}$/", $date) && strtotime($date) !== false;
     if ($range === "custom" && $valid($get("from")) && $valid($get("to"))) {
         $from = min($get("from"), $get("to"));
-        $to = max($get("from"), $get("to"));
+        $to = min(max($get("from"), $get("to")), $today);
+        // Einzelne Besuche gibt es nur fuer die Aufbewahrungsdauer (aeltere stehen unter "Monate und
+        // Jahre") - die Spanne endet dort. Sonst liefe die Schleife je Tag bei 1000-01-01 bis
+        // 9999-12-31 Millionen Mal.
+        $oldest = gmdate("Y-m-d", strtotime($to . " UTC") - (djs_stats_settings()["retention"] - 1) * DAY_IN_SECONDS);
+        $from = min(max($from, $oldest), $to);
     } elseif ($range === "today") {
         $from = $to = $today;
     } elseif ($range === "yesterday") {

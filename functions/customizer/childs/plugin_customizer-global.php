@@ -7,6 +7,9 @@
  * License      : GNU General Public License v3 or later
  * License Uri  : http://www.gnu.org/licenses/gpl.html
  */
+
+defined('ABSPATH') or die('Hm, Are you ok?');
+
 class Plugin_Extension_Global_Customizer extends Plugin_Customizer {
     public function customize_register_panel($wp_customize) {
         $wp_customize->add_panel("extension_panel_settings", [

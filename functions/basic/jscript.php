@@ -7,6 +7,9 @@
  * License      : GNU General Public License v3 or later
  * License Uri  : http://www.gnu.org/licenses/gpl.html
  */
+
+defined('ABSPATH') or die('Hm, Are you ok?');
+
 $current_setup = Extensions_Plugin_Setup::instance();
 
 if ($current_setup->get("scriptconsent_enabled")) {

@@ -7,6 +7,9 @@
  * License      : GNU General Public License v3 or later
  * License Uri  : http://www.gnu.org/licenses/gpl.html
  */
+
+defined('ABSPATH') or die('Hm, Are you ok?');
+
 function youtube_nocookie_solution($original, $url, $attr, $post_ID) {
     $html = str_replace("youtube.com", "youtube-nocookie.com", $original);
     $html = str_replace("feature=oembed", "feature=oembed&showinfo=0", $html);
@@ -97,6 +100,25 @@ function djs_consent_text(string $key): string {
     return $default;
 }
 
+/**
+ * Hinweistext ueber oder unter dem Knopf fuer eingebettete Inhalte als HTML. Erlaubt sind nur Links
+ * - wie bei der Eingabe im Customizer (sanitize_link_field). Event-Attribute (onmouseover ...) und
+ * style fallen weg, auch wenn ein frueher gespeicherter Text sie noch enthaelt: Den Text darf jeder
+ * Administrator einer Seite setzen, im Netzwerk ohne unfiltered_html.
+ */
+function djs_consent_kses(string $html): string {
+    return wp_kses($html, ["a" => ["href" => true, "title" => true, "target" => true, "rel" => true]]);
+}
+
+/**
+ * Link auf die Quelle eines zurueckgehaltenen iframes als HTML. Die Adresse kommt aus dem DOM
+ * (getAttribute liefert sie entschluesselt) - sie wird hier fuer href und Text neu maskiert, sonst
+ * oeffnete ein &quot; in einer per oEmbed gelieferten Adresse ein eigenes Attribut.
+ */
+function djs_consent_source_link(string $src): string {
+    return '<a href="' . esc_url($src) . '" target="_blank" rel="noopener noreferrer">' . esc_html($src) . '</a>';
+}
+
 function iframe_cookie_lazy_load($content) {
     $current_setup = Extensions_Plugin_Setup::instance();
     $actual_link = get_the_currentURL();
@@ -131,10 +153,10 @@ function iframe_cookie_lazy_load($content) {
                 // Vorschaubild des Videos (lokale Kopie, video-preview.php), wenn eingeschaltet
                 $disclaimer .= function_exists("djs_video_preview_html") ? mb_encode_numericentity(djs_video_preview_html($src, $label), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") : "";
                 $disclaimer .= '<div class="cookies"><h3>'. esc_html__("External content", DJS_EXTENSIONS_PLUGIN).'</h3><div class="inner cookies">';
-                $disclaimer .= '<p class="cookies justify"><b>'. esc_html__("Hint:", DJS_EXTENSIONS_PLUGIN).'</b> ' . mb_encode_numericentity(djs_consent_text("cookie_before"), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . "</p>";
-                $disclaimer .= '<form class="cookies center" action="' . $actual_link . '"><button class="btn" onclick="allowCookieConsent();" type="button" title="' . mb_encode_numericentity(esc_attr($label), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '">' . mb_encode_numericentity($label, [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '</button></form>';
-                $disclaimer .= '<p class="cookies justify">' . mb_encode_numericentity(djs_consent_text("cookie_after"), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '</p></div></div>';
-                $disclaimer .= '<div class="lcd crt"><a href="' . $src . '" target="_blank">' . $src . '</a></div><hr style="width:50%;text-align:center;margin:20px auto">';
+                $disclaimer .= '<p class="cookies justify"><b>'. esc_html__("Hint:", DJS_EXTENSIONS_PLUGIN).'</b> ' . mb_encode_numericentity(djs_consent_kses(djs_consent_text("cookie_before")), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . "</p>";
+                $disclaimer .= '<form class="cookies center" action="' . esc_url($actual_link) . '"><button class="btn" onclick="allowCookieConsent();" type="button" title="' . mb_encode_numericentity(esc_attr($label), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '">' . mb_encode_numericentity($label, [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '</button></form>';
+                $disclaimer .= '<p class="cookies justify">' . mb_encode_numericentity(djs_consent_kses(djs_consent_text("cookie_after")), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '</p></div></div>';
+                $disclaimer .= '<div class="lcd crt">' . mb_encode_numericentity(djs_consent_source_link($src), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '</div><hr style="width:50%;text-align:center;margin:20px auto">';
 
                 $cookieNode = $post->createElement("div");
                 appendHTML($cookieNode, $disclaimer);

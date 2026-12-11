@@ -8,6 +8,8 @@
  * License Uri  : http://www.gnu.org/licenses/gpl.html
  */
 
+defined('ABSPATH') or die('Hm, Are you ok?');
+
 // Version = Aenderungszeit der Datei: Browser laden geaenderte Skripte/Styles sofort neu, statt eine
 // alte Fassung aus dem Cache zu nehmen (ohne Versionsangabe teils wochenlang).
 function extensions_asset_ver(string $relative) {
