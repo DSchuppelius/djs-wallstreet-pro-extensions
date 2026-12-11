@@ -8,6 +8,8 @@
  * License Uri  : http://www.gnu.org/licenses/gpl.html
  */
 
+defined('ABSPATH') or die('Hm, Are you ok?');
+
 // Besucherstatistik fuer alle Seiten eines Netzwerks schalten:
 // Netzwerkverwaltung > Einstellungen > Besucherstatistik.
 //

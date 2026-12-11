@@ -8,6 +8,8 @@
  * License Uri  : http://www.gnu.org/licenses/gpl.html
  */
 
+defined('ABSPATH') or die('Hm, Are you ok?');
+
 // Besucherstatistik ohne Cookie und ohne Fremdanbieter (Dashboard > Besucherstatistik).
 //
 // Erfasst wird, was der Browser beim Aufruf ohnehin sendet - nichts wird auf dem Geraet des
@@ -35,6 +37,15 @@ const DJS_STATS_CRON = "djs_stats_daily";
 const DJS_STATS_VISIT_GAP = 1800;
 // Mehr Aufrufe nimmt ein einzelner Besuch nicht an (Schutz vor Skripten, die die Route fluten)
 const DJS_STATS_VISIT_MAX_VIEWS = 300;
+// Drossel fuer neue Besuche: Die Route ist offen (sie muss es sein, die Seite meldet sich selbst)
+// und jede neue Browser-Kennung ergibt einen neuen Besuch - ein Skript koennte so die Tabellen
+// ohne Grenze fuellen. Je Stunde nimmt eine Seite deshalb hoechstens so viele neue Besuche von
+// einer IP-Adresse an (IPv6: von einem /64-Netz, das ein Anschluss meist ganz erhaelt) ...
+// (Filter djs_stats_new_visits_per_ip, 0 = ohne Grenze)
+const DJS_STATS_NEW_VISITS_PER_IP = 30;
+// ... und insgesamt (Filter djs_stats_new_visits_per_site, 0 = ohne Grenze). Weitere Aufrufe
+// laufender Besuche zaehlen weiter, nur neue Besuche fallen bis zur naechsten Stunde weg.
+const DJS_STATS_NEW_VISITS_PER_SITE = 3000;
 
 // $blog_id: Einstellungen einer anderen Seite des Netzwerks
 function djs_stats_settings(?int $blog_id = null): array {
@@ -180,6 +191,37 @@ function djs_stats_salt(): string {
 function djs_stats_client_ip(): string {
     $ip = (string) apply_filters("djs_stats_client_ip", (string) wp_unslash($_SERVER["REMOTE_ADDR"] ?? ""));
     return filter_var($ip, FILTER_VALIDATE_IP) ? $ip : "";
+}
+
+// Netz einer Adresse fuer die Drossel: IPv4 die Adresse selbst, IPv6 die ersten 64 Bit
+function djs_stats_client_net(string $ip): string {
+    $bin = @inet_pton($ip);
+    if ($bin === false) {
+        return "";
+    }
+    return strlen($bin) === 16 ? bin2hex(substr($bin, 0, 8)) . "/64" : $ip;
+}
+
+// Zaehlt einen neuen Besuch fuer die Drossel; false, wenn eine Grenze dieser Stunde erreicht ist.
+// Die Zaehler liegen als Transient (mit Objekt-Cache dort) je Seite und Stunde. Ihr Name enthaelt
+// nur einen Hash des Netzes - die IP-Adresse wird auch hier nicht gespeichert.
+function djs_stats_allow_new_visit(string $ip): bool {
+    $hour = gmdate("YmdH");
+    $site_key = "djs_stats_nv_" . $hour;
+    $site_max = (int) apply_filters("djs_stats_new_visits_per_site", DJS_STATS_NEW_VISITS_PER_SITE);
+    $site_count = (int) get_transient($site_key);
+    if ($site_max > 0 && $site_count >= $site_max) {
+        return false;
+    }
+    $net_key = "djs_stats_nv_" . substr(wp_hash($hour . "|" . djs_stats_client_net($ip), "nonce"), 0, 24);
+    $net_max = (int) apply_filters("djs_stats_new_visits_per_ip", DJS_STATS_NEW_VISITS_PER_IP);
+    $net_count = (int) get_transient($net_key);
+    if ($net_max > 0 && $net_count >= $net_max) {
+        return false;
+    }
+    set_transient($site_key, $site_count + 1, HOUR_IN_SECONDS);
+    set_transient($net_key, $net_count + 1, HOUR_IN_SECONDS);
+    return true;
 }
 
 function djs_stats_visitor_hash(string $ip, string $agent): string {
@@ -328,6 +370,9 @@ function djs_stats_rest_view(WP_REST_Request $request): WP_REST_Response {
         }
         $wpdb->query($wpdb->prepare("UPDATE $visits SET last_seen = %d, views = views + 1, exit_path = %s WHERE id = %d", $now, $path, $visit_id));
     } else {
+        if (!djs_stats_allow_new_visit($ip)) {
+            return djs_stats_response();
+        }
         $query = [];
         parse_str((string) wp_parse_url($url, PHP_URL_QUERY), $query);
         $source = djs_stats_source(is_string($in["r"] ?? null) ? $in["r"] : "", $query);

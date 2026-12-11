@@ -8,6 +8,8 @@
  * License Uri  : http://www.gnu.org/licenses/gpl.html
  */
 
+defined('ABSPATH') or die('Hm, Are you ok?');
+
 // Zusammenspiel mit dem Seiten-Cache von WP-Optimize.
 //
 // Dieses Plugin liefert dieselbe Adresse je nach Besucher unterschiedlich aus:

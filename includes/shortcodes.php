@@ -8,6 +8,8 @@
  * License Uri  : http://www.gnu.org/licenses/gpl.html
  */
 
+defined('ABSPATH') or die('Hm, Are you ok?');
+
 require_once "shortcodes_div.php";
 require_once "shortcodes_jetpack.php";
 
@@ -28,7 +30,7 @@ function ageOF($atts, $content = null) {
     if($current_setup->is_djs_wallstreet_pro_theme)
         $current_setup = DJS_Wallstreet_Pro_Theme_Setup::instance();
 
-    extract(shortcode_atts([
+    $atts = shortcode_atts([
         'begin' => '', /* See post for date formats */
         'end' => 'now', /* See post for date formats */
         'date' => false,
@@ -37,19 +39,23 @@ function ageOF($atts, $content = null) {
         'ageformat' => '%y', /* http://php.net/manual/en/function.date.php */
         'fullageformat' => esc_html__('%y year(s) - %m month', DJS_EXTENSIONS_PLUGIN) /* http://php.net/manual/en/function.date.php */
 
-    ], $atts));
+    ], $atts);
 
+    $begin = $atts['begin'];
     if (empty($begin) && strtotime((string) $content)) $begin = $content;
 
     $from_date = djs_shortcode_date($begin);
-    $to_date = djs_shortcode_date(empty($end) ? "now" : $end);
+    $to_date = djs_shortcode_date(empty($atts['end']) ? "now" : $atts['end']);
 
     // Ohne gueltige Daten lieber nichts als eine falsche Zahl.
     if (!$from_date || !$to_date) return "";
 
     $age = $from_date->diff($to_date);
 
-    return $date ? sprintf("%s - %s (%s)", $from_date->format($dateformat), $to_date->format($dateformat), $age->format($fullageformat)) : $age->format($ageformat);
+    // Die Formate stammen aus dem Kurzcode - ihre Ausgabe ist Text, kein HTML
+    return esc_html($atts['date']
+        ? sprintf("%s - %s (%s)", $from_date->format((string) $atts['dateformat']), $to_date->format((string) $atts['dateformat']), $age->format((string) $atts['fullageformat']))
+        : $age->format((string) $atts['ageformat']));
 }
 add_shortcode('age', 'ageOF');
 

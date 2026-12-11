@@ -8,6 +8,8 @@
  * License Uri  : http://www.gnu.org/licenses/gpl.html
  */
 
+defined('ABSPATH') or die('Hm, Are you ok?');
+
 class Extensions_Plugin_Setup extends Plugin_Setup {
     // @return plugin|null
     public static function instance() {

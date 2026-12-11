@@ -8,6 +8,8 @@
  * License Uri  : http://www.gnu.org/licenses/gpl.html
  */
 
+defined('ABSPATH') or die('Hm, Are you ok?');
+
 // Monats- und Jahresstatistik der Besucherstatistik (stats.php).
 //
 // Die einzelnen Besuche werden nach der eingestellten Frist geloescht. Damit die Zahlen davor

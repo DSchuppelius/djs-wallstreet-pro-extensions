@@ -8,6 +8,8 @@
  * License Uri  : http://www.gnu.org/licenses/gpl.html
  */
 
+defined('ABSPATH') or die('Hm, Are you ok?');
+
 // Eingebettete Videos, die es beim Anbieter nicht mehr gibt.
 //
 // Der Player eines geloeschten Videos zeigt nur eine Fehlermeldung des Anbieters (ZDF: "Es ist ein
@@ -53,7 +55,7 @@ function djs_video_source($src) {
 
 /** HTTP-Status einer Abfrage ohne Weiterleitung - 0 bei einem Netzfehler. */
 function djs_video_http_status($url) {
-    $response = wp_remote_head($url, [
+    $response = wp_safe_remote_head($url, [
         "timeout"     => 3,
         "redirection" => 0,
         // ohne die Adresse dieser Website, die WordPress sonst mitschickt

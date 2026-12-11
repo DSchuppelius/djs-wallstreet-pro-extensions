@@ -8,6 +8,8 @@
  * License Uri  : http://www.gnu.org/licenses/gpl.html
  */
 
+defined('ABSPATH') or die('Hm, Are you ok?');
+
 // Vorschaubilder eingebetteter Videos.
 //
 // Vor der Einwilligung steht anstelle des Players nur ein Textkasten. Mit dieser Funktion holt der
@@ -51,7 +53,7 @@ function djs_video_preview_remote(array $video) {
         return "";
     }
     [$page, $allowed] = $pages[$video["provider"]];
-    $response = wp_remote_get($page, ["timeout" => 5, "redirection" => 3, "limit_response_size" => 300 * KB_IN_BYTES, "user-agent" => "Mozilla/5.0 (compatible; preview-fetch)"]);
+    $response = wp_safe_remote_get($page, ["timeout" => 5, "redirection" => 3, "limit_response_size" => 300 * KB_IN_BYTES, "user-agent" => "Mozilla/5.0 (compatible; preview-fetch)"]);
     if (is_wp_error($response) || (int) wp_remote_retrieve_response_code($response) !== 200) {
         return "";
     }
@@ -69,7 +71,7 @@ function djs_video_preview_fetch(array $video, $file) {
     if ($remote === "") {
         return false;
     }
-    $response = wp_remote_get($remote, ["timeout" => 6, "redirection" => 2, "limit_response_size" => 4 * MB_IN_BYTES, "user-agent" => "Mozilla/5.0 (compatible; preview-fetch)"]);
+    $response = wp_safe_remote_get($remote, ["timeout" => 6, "redirection" => 2, "limit_response_size" => 4 * MB_IN_BYTES, "user-agent" => "Mozilla/5.0 (compatible; preview-fetch)"]);
     if (is_wp_error($response) || (int) wp_remote_retrieve_response_code($response) !== 200) {
         return false;
     }

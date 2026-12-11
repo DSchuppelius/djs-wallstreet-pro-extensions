@@ -8,6 +8,34 @@
  * License Uri  : http://www.gnu.org/licenses/gpl.html
  */
 
+defined('ABSPATH') or die('Hm, Are you ok?');
+
+/*
+ * Kurzcodes duerfen auch Mitarbeiter und Autoren ohne unfiltered_html setzen. Deren Beitragstext
+ * prueft WordPress (kses) beim Speichern nur auf HTML-Tags - Anfuehrungszeichen in den Angaben
+ * eines Kurzcodes kommen durch. Jede Angabe wird deshalb hier fuer ihre Stelle im HTML
+ * aufbereitet, sonst schliesst [div class='x" onmouseover="...'] das Attribut und setzt ein eigenes.
+ */
+
+// Klassen aus einer Angabe: jedes Wort einzeln durch sanitize_html_class, leere fallen weg
+function djs_shortcode_classes($value): string {
+    $words = preg_split('~\s+~', trim((string) $value)) ?: [];
+    return implode(" ", array_filter(array_map("sanitize_html_class", $words), "strlen"));
+}
+
+// style, class und id eines Rahmens als Attribute (mit fuehrendem Leerzeichen). style laeuft
+// durch dieselbe CSS-Pruefung wie im Beitragstext (safecss_filter_attr).
+function djs_shortcode_box_attributes($class, $style, $id): string {
+    $style = safecss_filter_attr((string) $style);
+    $class = djs_shortcode_classes($class);
+    $id    = sanitize_html_class((string) $id);
+    $html  = "";
+    if ($style !== "") $html .= ' style="' . esc_attr($style) . '"';
+    if ($class !== "") $html .= ' class="' . esc_attr($class) . '"';
+    if ($id !== "")    $html .= ' id="' . esc_attr($id) . '"';
+    return $html;
+}
+
 // [clear_both] shortcode
 function theme_shortcode_clear_both() {
     return '<div style="clear:both"></div>';
@@ -15,18 +43,15 @@ function theme_shortcode_clear_both() {
 add_shortcode('clear_both', 'theme_shortcode_clear_both');
 
 // The [div class="class"] shortcode
+// Ohne Inhalt bleibt das <div> offen und wird mit [end_div] geschlossen.
 function theme_shortcode_div($atts, $content=null) {
-    extract(shortcode_atts([
+    $atts = shortcode_atts([
         'class' => '',
         'style' => '',
         'id'    => '',
-    ], $atts));
+    ], $atts);
 
-    $result = '<div';
-    if (!empty($style)) $result .= ' style="'.$style . '" ';
-    if (!empty($class)) $result .= ' class="'.$class . '" ';
-    if (!empty($id))    $result .= ' id="'.$id . '" ';
-    $result .= '>';
+    $result = '<div' . djs_shortcode_box_attributes($atts['class'], $atts['style'], $atts['id']) . '>';
     if(!empty($content)) $result .= $content . "</div>";
     return $result;
 }
@@ -39,9 +64,6 @@ function theme_shortcode_end_div() {
 add_shortcode('end_div', 'theme_shortcode_end_div');
 
 function theme_shortcode_row($atts, $content = null) {
-    extract(shortcode_atts([
-        "class" => "",
-    ], $atts));
     $result = '<div class="row">';
     $content = str_replace("]<br />", "]", $content);
     $content = str_replace("<br />\n[", "[", $content);
@@ -53,22 +75,31 @@ function theme_shortcode_row($atts, $content = null) {
 add_shortcode("row", "theme_shortcode_row");
 
 function column_shortcode($atts, $content = null) {
-    extract(shortcode_atts([
+    $atts = shortcode_atts([
         "offset" => "",
         "size" => "col-md-6",
-    ], $atts));
-    $result = '<div class="' . $size . '"><p>' . do_shortcode($content) . "</p></div>";
+    ], $atts);
+    $size = djs_shortcode_classes($atts["size"]);
+    $result = '<div class="' . esc_attr($size !== "" ? $size : "col-md-6") . '"><p>' . do_shortcode($content) . "</p></div>";
 
     return $result;
 }
 add_shortcode("column", "column_shortcode");
 
 // [paypal_donation button_id="XXXXXXX" img_src="https://..."]
+// Die Kennung des Knopfs besteht bei PayPal nur aus Buchstaben und Ziffern - so erwartet sie auch
+// der Ersatzlink ohne Zustimmung (content.php). Die Werte kommen per wp_json_encode ins Skript.
 function paypal_donation_shortcode($atts, $content = null) {
-    extract(shortcode_atts([
+    $atts = shortcode_atts([
         "button_id" => "",
         "img_src" => "",
-    ], $atts));
+    ], $atts);
+    $button_id = trim((string) $atts["button_id"]);
+    if (!preg_match('~^[A-Za-z0-9]+$~', $button_id)) {
+        return "";
+    }
+    $js = static fn($value): string => (string) wp_json_encode($value, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES);
+    $img_src = esc_url_raw(trim((string) $atts["img_src"]), ["https"]);
     $result =
         '<div id="donate-button-container" style="background-color: snow; border-radius: 4px;"><center><p></p>
             <div id="donate-button"></div>
@@ -76,9 +107,9 @@ function paypal_donation_shortcode($atts, $content = null) {
                 <script>
                     PayPal.Donation.Button({
                         env:\'production\',
-                        hosted_button_id:\'' . $button_id . '\',
+                        hosted_button_id:' . $js($button_id) . ',
                         image: {
-                            src:\'' . $img_src . '\',
+                            src:' . $js($img_src) . ',
                             alt:\'Donate with PayPal button\',
                             title:\'PayPal - The safer, easier way to pay online!\',
                         }
@@ -280,14 +311,18 @@ add_action("init", static function () {
     wp_embed_register_handler("djs-ard", '~^https?://(?:www\.)?ardmediathek\.de/video/[^\s]+$~i', "ard_media_embed_handler");
 });
 
+// [iframe src="https://..."]Bildunterschrift[/iframe] - nur Adressen mit http(s) oder auf der eigenen
+// Seite; alles andere (javascript:, data:, Anfuehrungszeichen fuer eigene Attribute) ergibt kein iframe.
 function iframe_media($atts, $content = null) {
-    $result = "<div>no content</div>";
-    extract(shortcode_atts([
+    $atts = shortcode_atts([
         "src" => "",
-    ], $atts));
+    ], $atts);
+    $src = esc_url(trim((string) $atts["src"]), ["http", "https"]);
+    if ($src === "") {
+        return "<div>no content</div>";
+    }
 
-    if(!empty($src))
-        $result =
+    return
             '<figure class="wp-block-embed is-type-page is-provider-unknown wp-block-embed-page wp-embed-aspect-16-9 wp-has-aspect-ratio">
                 <div class="wp-block-embed__wrapper">
                     <span class="embed-iframe" style="text-align:center; display: block;">
@@ -296,7 +331,5 @@ function iframe_media($atts, $content = null) {
                 </div>
                 <figcaption>'. do_shortcode($content) .'</figcaption>
             </figure>';
-
-    return $result;
 }
 add_shortcode("iframe", "iframe_media");

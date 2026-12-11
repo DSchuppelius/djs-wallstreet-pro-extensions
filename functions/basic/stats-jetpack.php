@@ -8,6 +8,8 @@
  * License Uri  : http://www.gnu.org/licenses/gpl.html
  */
 
+defined('ABSPATH') or die('Hm, Are you ok?');
+
 // Zahlen der Jetpack-Statistik als Vergleichslinie in der Besucherstatistik (stats-admin.php,
 // stats-months.php).
 //
