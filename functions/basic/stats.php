@@ -202,9 +202,18 @@ function djs_stats_client_net(string $ip): string {
     return strlen($bin) === 16 ? bin2hex(substr($bin, 0, 8)) . "/64" : $ip;
 }
 
+// Steht die Adresse fuer einen einzelnen Besucher? Private und reservierte Adressen (10/8, 172.16/12,
+// 192.168/16, fc00::/7, 127/8, ::1, 169.254/16, fe80::/10) nicht: Die hat ein Proxy oder Cache vor der
+// Seite, solange der Filter djs_stats_client_ip nicht die weitergereichte Adresse liefert - dann teilen
+// sich alle Besucher eine Adresse, und eine Grenze je Adresse wuerde echte Besuche abweisen.
+function djs_stats_is_client_address(string $ip): bool {
+    return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+}
+
 // Zaehlt einen neuen Besuch fuer die Drossel; false, wenn eine Grenze dieser Stunde erreicht ist.
 // Die Zaehler liegen als Transient (mit Objekt-Cache dort) je Seite und Stunde. Ihr Name enthaelt
-// nur einen Hash des Netzes - die IP-Adresse wird auch hier nicht gespeichert.
+// nur einen Hash des Netzes - die IP-Adresse wird auch hier nicht gespeichert. Die Grenze je Adresse
+// gilt nur fuer Besucheradressen (djs_stats_is_client_address), die Grenze je Seite immer.
 function djs_stats_allow_new_visit(string $ip): bool {
     $hour = gmdate("YmdH");
     $site_key = "djs_stats_nv_" . $hour;
@@ -212,6 +221,10 @@ function djs_stats_allow_new_visit(string $ip): bool {
     $site_count = (int) get_transient($site_key);
     if ($site_max > 0 && $site_count >= $site_max) {
         return false;
+    }
+    if (!djs_stats_is_client_address($ip)) {
+        set_transient($site_key, $site_count + 1, HOUR_IN_SECONDS);
+        return true;
     }
     $net_key = "djs_stats_nv_" . substr(wp_hash($hour . "|" . djs_stats_client_net($ip), "nonce"), 0, 24);
     $net_max = (int) apply_filters("djs_stats_new_visits_per_ip", DJS_STATS_NEW_VISITS_PER_IP);

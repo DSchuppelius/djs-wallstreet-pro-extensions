@@ -1,5 +1,13 @@
 ### Versionhistory
 
+#### Version 1.22.4:
+    1. Visitor statistics: the limit of new visits per IP address only applies to addresses of
+       visitors. A private or reserved address (10/8, 172.16/12, 192.168/16, fc00::/7, loopback,
+       link-local) belongs to a proxy or cache in front of the site as long as the filter
+       djs_stats_client_ip does not return the forwarded address - all visitors would then share
+       one address and the limit of 30 per hour would turn real visits away. The limit per site
+       still applies
+
 #### Version 1.22.3:
     1. Security: the shortcodes [div], [column], [iframe], [paypal_donation], [age], [jp_bf_count]
        and [ak_spam_count] put their values into the page unchecked. Authors and contributors
