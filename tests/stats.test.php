@@ -98,6 +98,21 @@ reset_throttle();
 add_filter("djs_stats_new_visits_per_site", static fn() => 50);
 check("Je Seite hoechstens die Grenze, auch von vielen Adressen", allowed(80, static fn($i) => "198.51.100." . ($i + 1)) === 50);
 
+// Hinter einem Proxy ohne Filter djs_stats_client_ip sehen alle Besucher gleich aus (private oder
+// Loopback-Adresse) - die Grenze je Adresse darf dann nicht greifen, die je Seite schon.
+check("Besucheradresse: oeffentliche IPv4", djs_stats_is_client_address("203.0.113.7"));
+check("Besucheradresse: oeffentliche IPv6", djs_stats_is_client_address("2a01:4f8::1"));
+foreach (["10.0.0.5", "172.20.0.1", "192.168.251.94", "127.0.0.1", "169.254.1.1", "::1", "fd00::1", "fe80::1", ""] as $proxy) {
+    check("Keine Besucheradresse: '$proxy'", !djs_stats_is_client_address($proxy));
+}
+
+reset_throttle();
+check("Proxy-Adresse: keine Grenze je Adresse", allowed($n * 3, static fn() => "192.168.251.94") === $n * 3);
+
+reset_throttle();
+add_filter("djs_stats_new_visits_per_site", static fn() => 50);
+check("Proxy-Adresse: Grenze je Seite gilt weiter", allowed(80, static fn() => "127.0.0.1") === 50);
+
 reset_throttle();
 add_filter("djs_stats_new_visits_per_ip", static fn() => 0);
 check("Grenze 0 = ohne Grenze", allowed($n * 3, static fn() => "203.0.113.7") === $n * 3);
