@@ -1,5 +1,16 @@
 ### Versionhistory
 
+#### Version 1.24.0:
+    1. New shortcode [djs_stat_chart]: the figures of the visitor statistics as charts, drawn by
+       the chart component of DJS-Wallstreet-Pro AngularJS ([djs-chart]). days_30, months_12 and
+       years show visitors and page views over time; devices, browsers, systems, sources,
+       languages and origins show the distribution of the visits as a ring (top="5", the rest as
+       "Other"). type, title, height, class and id are passed on to [djs-chart]. The data is part
+       of the page - no request afterwards, nothing new for the Content-Security-Policy
+    2. Pages with [djs_stat_chart] report themselves to the chart component (filter
+       djs_charts_needed), so Chart.js is loaded there
+    3. The setting "Show figures publicly with the shortcode [djs_stat]" applies to the charts too
+
 #### Version 1.23.0:
     1. New shortcode [djs_stat]: figures of the site as a list, e.g. for the sidebar block
        "Blog Statistik" - visitors, visits, page views and countries of origin from the visitor

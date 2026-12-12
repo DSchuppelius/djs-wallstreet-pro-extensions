@@ -6,7 +6,7 @@
 ## Developing
 
 -   **Contributors:** DSchuppelius
--   **Version:** 1.23.0
+-   **Version:** 1.24.0
 -   **Requires at least:** 5.3
 -   **Tested up to:** 6.0
 -   **Requires PHP:** 5.6
@@ -41,6 +41,25 @@ The figures of the visitor statistics only appear once the site allows it under 
 Visitor statistics ("Show figures publicly") - shortcodes can be set by everyone who writes posts,
 the evaluation is reserved for those who may open it. Results are kept for five minutes (`online`:
 one minute, filter `djs_stat_cache_seconds`).
+
+### Charts: [djs_stat_chart]
+
+Draws the same figures with the chart component of DJS-Wallstreet-Pro AngularJS (`[djs-chart]`,
+Chart.js served locally). The data is part of the page, nothing is fetched afterwards:
+
+    [djs_stat_chart value="months_24" title="Visitors and page views per month"]
+    [djs_stat_chart value="days_30" type="area"]
+    [djs_stat_chart value="origins_365" top="8" title="Countries"]
+
+| Value | Chart |
+| --- | --- |
+| `days_30` | visitors and page views per day (2 to 365 days), line |
+| `months_12` | per month (2 to 240, including the months taken over from Jetpack), bars |
+| `years` | per year, bars |
+| `devices`, `browsers`, `systems`, `sources`, `languages`, `origins` | distribution of the visits as a ring, period as for `[djs_stat]`, `top="5"` entries, the rest as "Other" |
+
+`type` takes any chart type of `[djs-chart]` (bar, hbar, line, area, pie, doughnut ...), `title`,
+`height`, `class` and `id` are passed on. The setting "Show figures publicly" applies here too.
 
 ## Tests
 
