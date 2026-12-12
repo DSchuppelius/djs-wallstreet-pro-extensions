@@ -4,7 +4,7 @@ Plugin Name: DJS-Wallstreet-Pro Extensions
 Plugin URI: https://github.com/DSchuppelius/djs-wallstreet-pro-extensions
 Update URI: https://github.com/DSchuppelius/djs-wallstreet-pro-extensions/releases/latest/
 Description: Adds some extensions and shortcodes to theme DJS-Wallstreet-Pro
-Version: 1.22.5
+Version: 1.22.6
 Author: Daniel Joerg Schuppelius
 Author URI: https://schuppelius.org
 License: GNU General Public License v3 or later
@@ -15,7 +15,7 @@ Requires Plugins: djs-wallstreet-pro-core
 */
 defined('ABSPATH') or die('Hm, Are you ok?');
 
-require_once "functions.php";
+require_once __DIR__ . "/functions.php";
 
 if (!class_exists('DJS_Wallstreet_Pro_Extensions') && class_exists('DJS_Base')) {
     final class DJS_Wallstreet_Pro_Extensions extends DJS_Base {
@@ -42,7 +42,7 @@ if (!class_exists('DJS_Wallstreet_Pro_Extensions') && class_exists('DJS_Base')) 
         protected function setup_globals() {
             parent::setup_globals();
             /** Versions **********************************************************/
-            $this->version = '1.22.5';
+            $this->version = '1.22.6';
             $this->db_version = 'none';
         }
 

@@ -9,7 +9,7 @@
  */
 if (!defined('ABSPATH')) exit;
 
-require_once "customizer.php";
+require_once __DIR__ . "/customizer.php";
 
 if (!class_exists('Plugin_Customizer')) {
     abstract class Plugin_Customizer extends Theme_Customizer {
