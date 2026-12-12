@@ -47,6 +47,31 @@ const DJS_STATS_NEW_VISITS_PER_IP = 30;
 // laufender Besuche zaehlen weiter, nur neue Besuche fallen bis zur naechsten Stunde weg.
 const DJS_STATS_NEW_VISITS_PER_SITE = 3000;
 
+// Automatisierte Besuche: Crawler und Testlaeufe, die JavaScript ausfuehren und sich nicht als
+// Bot zu erkennen geben, melden ihre Aufrufe wie ein Besucher - am 10.12.2026 kamen so 15 von 203
+// Besuchen auf 3.400 von 3.850 Aufrufen. Erkannt werden sie an dem, was kein Leser tut:
+//   - der Besuch hat die Hoechstzahl der Aufrufe erreicht (DJS_STATS_VISIT_MAX_VIEWS), oder
+//   - er hat mindestens DJS_STATS_AUTO_VIEWS Seiten aufgerufen und war je Seite im Schnitt weniger
+//     als DJS_STATS_AUTO_SECONDS Sekunden da (Crawler melden meist gar keine Verweildauer).
+// Solche Besuche bleiben gespeichert, zaehlen aber nirgends mit: nicht in der Auswertung, nicht in
+// der Monatsstatistik, nicht in den oeffentlichen Zahlen. Die Auswertung nennt ihre Zahl und zeigt
+// sie auf Wunsch (Filter "auto"). Filter: djs_stats_auto_views, djs_stats_auto_seconds.
+const DJS_STATS_AUTO_VIEWS = 20;
+const DJS_STATS_AUTO_SECONDS = 2;
+
+// SQL-Bedingung "Besuch ist automatisiert". $alias: Name der Besuchstabelle in der Abfrage.
+function djs_stats_auto_sql(string $alias = ""): string {
+    $v = $alias === "" ? "" : $alias . ".";
+    $views = max(2, (int) apply_filters("djs_stats_auto_views", DJS_STATS_AUTO_VIEWS));
+    $seconds = max(1, (int) apply_filters("djs_stats_auto_seconds", DJS_STATS_AUTO_SECONDS));
+    return "({$v}views >= " . DJS_STATS_VISIT_MAX_VIEWS . " OR ({$v}views >= $views AND {$v}seconds < {$v}views * $seconds))";
+}
+
+// SQL-Bedingung "Besuch eines Lesers" - gehoert in jede Abfrage, die Besuche zaehlt.
+function djs_stats_human_sql(string $alias = ""): string {
+    return "NOT " . djs_stats_auto_sql($alias);
+}
+
 // $blog_id: Einstellungen einer anderen Seite des Netzwerks
 function djs_stats_settings(?int $blog_id = null): array {
     $stored = $blog_id === null || !is_multisite() ? get_option(DJS_STATS_OPTION) : get_blog_option($blog_id, DJS_STATS_OPTION);
