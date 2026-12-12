@@ -24,11 +24,13 @@ Shows figures of the site as a list, e.g. in the sidebar block "Blog Statistik" 
 `[jp_bf_count]` and `[ak_spam_count]`:
 
     [djs_stat value="visitors_today, views_30, views_total, countries_30, posts, comments"]
+    [djs_stat value="devices_30, browsers_30, origins_total" top="3"]
     [djs_stat value="online"]Right now: [/djs_stat]
 
 | Value | Meaning |
 | --- | --- |
 | `visitors`, `visits`, `views`, `countries` | visitor statistics, with a period: `_today`, `_yesterday`, `_2` to `_365` (days up to today) or `_total` (everything in the monthly statistics; page views and visitors include the months taken over from Jetpack). Without a period: 30 days |
+| `devices`, `browsers`, `systems`, `sources`, `languages`, `origins` | distribution of the visits by device, browser, operating system, source (search engines, social networks ...), language and country: one line with the most frequent entries and their share ("Devices: 62 % Desktop, 35 % Phone, 3 % Tablet"). Period as above, number of entries with `top="3"` (1 to 10) |
 | `online` | visits with a page view in the last five minutes |
 | `posts`, `comments` | published posts and approved comments |
 

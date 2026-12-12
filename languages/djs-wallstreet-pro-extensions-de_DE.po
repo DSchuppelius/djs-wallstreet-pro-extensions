@@ -1370,3 +1370,13 @@ msgstr "Zahlen mit dem Kurzcode [djs_stat] öffentlich zeigen"
 #: functions/basic/stats-admin.php
 msgid "Visitors, visits, page views and countries of origin as numbers on the site, e.g. [djs_stat value=\"visitors_today, views_30, views_total\"]. Without this, everyone who may write posts could show figures that are otherwise reserved for the evaluation."
 msgstr "Besucher, Besuche, Seitenaufrufe und Herkunftsländer als Zahlen auf der Seite, z. B. [djs_stat value=\"visitors_today, views_30, views_total\"]. Ohne diesen Haken könnte jeder, der Beiträge schreiben darf, Zahlen zeigen, die sonst der Auswertung vorbehalten sind."
+
+#: functions/basic/stats-public.php
+msgid "Sources"
+msgstr "Quellen"
+
+#. translators: 1: Anteil in Prozent, 2: Eintrag, z. B. "62 % Desktop"
+#: functions/basic/stats-public.php
+#, php-format
+msgid "%1$s %% %2$s"
+msgstr "%1$s %% %2$s"

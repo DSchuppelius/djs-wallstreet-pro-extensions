@@ -6,7 +6,10 @@
        statistics (today, yesterday, the last 2 to 365 days or in total, the total including the
        months taken over from Jetpack), visitors online now, published posts and approved comments.
        [djs_stat value="visitors_today, views_30, views_total, posts"] prints one labelled line
-       per value; a single value takes the text between the tags as label, like [jp_bf_count]
+       per value; a single value takes the text between the tags as label, like [jp_bf_count].
+       Distributions: devices, browsers, systems, sources, languages and origins (countries) print
+       the most frequent entries with their share of the visits ("Devices: 62 % Desktop, 35 % Phone,
+       3 % Tablet"), number of entries with top="3"
     2. Visitor statistics: new setting "Show figures publicly with the shortcode [djs_stat]",
        off by default. Shortcodes can be set by everyone who writes posts - without the setting
        the shortcode shows no figures of the visitor statistics (posts and comments are public anyway)
