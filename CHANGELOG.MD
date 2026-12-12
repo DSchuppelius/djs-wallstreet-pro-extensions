@@ -1,5 +1,18 @@
 ### Versionhistory
 
+#### Version 1.23.0:
+    1. New shortcode [djs_stat]: figures of the site as a list, e.g. for the sidebar block
+       "Blog Statistik" - visitors, visits, page views and countries of origin from the visitor
+       statistics (today, yesterday, the last 2 to 365 days or in total, the total including the
+       months taken over from Jetpack), visitors online now, published posts and approved comments.
+       [djs_stat value="visitors_today, views_30, views_total, posts"] prints one labelled line
+       per value; a single value takes the text between the tags as label, like [jp_bf_count]
+    2. Visitor statistics: new setting "Show figures publicly with the shortcode [djs_stat]",
+       off by default. Shortcodes can be set by everyone who writes posts - without the setting
+       the shortcode shows no figures of the visitor statistics (posts and comments are public anyway)
+    3. The queries run at most every five minutes (online: every minute), filter djs_stat_cache_seconds
+    4. Test: tests/stats-public.test.php
+
 #### Version 1.22.6:
     1. Files are included with their full path (__DIR__). A bare file name is looked up in the
        current working directory first: WP-CLI run in the theme folder found the theme's files
