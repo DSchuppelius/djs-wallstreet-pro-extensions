@@ -105,6 +105,10 @@ class Djs_Test_Db {
             return str_contains($query, "device") ? [["k" => "desktop", "visits" => "62"], ["k" => "mobile", "visits" => "35"], ["k" => "tablet", "visits" => "3"]]
                 : [["k" => "Firefox", "visits" => "2"], ["k" => "<b>x</b>", "visits" => "1"], ["k" => "Safari", "visits" => "1"], ["k" => "Edge", "visits" => "0"]];
         }
+        // Verlauf je Tag: nur zwei Tage haben Besuche
+        if (str_contains($query, "GROUP BY day")) {
+            return [["k" => gmdate("Y-m-d"), "visitors" => "7", "views" => "20"], ["k" => gmdate("Y-m-d", time() - 2 * 86400), "visitors" => "4", "views" => "9"]];
+        }
         // Monatsstatistik: ein eigener Monat (der laufende, aelterer Stand) und zwei von Jetpack
         $month = gmdate("Y-m");
         return [
@@ -119,6 +123,14 @@ if (!defined("OBJECT")) {
 }
 define("ARRAY_A", "ARRAY_A");
 $wpdb = new Djs_Test_Db();
+
+// Diagramm-Baustein des AngularJS-Plugins: gibt seine Angaben als JSON zurueck
+$GLOBALS["djs_test_chart"] = true;
+function djs_chart_shortcode($atts): string { return "<chart>" . esc_html(wp_json_encode($atts)) . "</chart>"; }
+function chart_of(string $shortcode): ?array {
+    $out = render_post($shortcode);
+    return preg_match('~^<chart>(.*)</chart>$~s', $out, $m) ? json_decode(html_entity_decode($m[1], ENT_QUOTES), true) : null;
+}
 
 $plugin = dirname(__DIR__) . "/";
 require $plugin . "includes/shortcodes_div.php";
@@ -254,6 +266,61 @@ foreach (array_keys(DJS_STAT_SHARES) as $metric) {
     $out = render_post('[djs_stat value="' . $metric . '_7"]');
     check("Verteilung $metric", str_contains($out, " % ") && count($wpdb->queries) === 1, $out);
 }
+
+/* -------------------------------------------------------------------------
+ *  Diagramme
+ * ---------------------------------------------------------------------- */
+
+check("Verlauf: Vorgaben", djs_stat_chart_parse("days") === ["days", 30] && djs_stat_chart_parse("months") === ["months", 12] && djs_stat_chart_parse("years") === ["years", 0]);
+check("Verlauf: Abschnitte", djs_stat_chart_parse(" Months_240 ") === ["months", 240] && djs_stat_chart_parse("days_365") === ["days", 365]);
+foreach (["days_1", "days_366", "months_241", "years_3", "weeks", "days_x", ""] as $bad) {
+    check("Verlauf unbekannt: '$bad'", djs_stat_chart_parse($bad) === null);
+}
+
+fresh(false);
+check("Aus: kein Diagramm, keine Abfrage", render_post('[djs_stat_chart value="months"]') === "" && render_post('[djs_stat_chart value="devices"]') === "" && $wpdb->queries === []);
+$GLOBALS["djs_test_admin"] = true;
+check("Aus: Hinweis fuer den Administrator", str_contains(render_post('[djs_stat_chart value="months"]'), "not public"));
+$GLOBALS["djs_test_admin"] = false;
+
+fresh(true);
+$chart = chart_of('[djs_stat_chart value="days_3" title="Verlauf" height="20rem"]');
+check("Tage: Linie mit zwei Reihen", ($chart["type"] ?? "") === "line" && json_decode($chart["series"]) === ["Visitors", "Page views"], json_encode($chart));
+check("Tage: jeder Tag, ohne Besuch 0", json_decode($chart["values"] ?? "") === [[4, 0, 7], [9, 0, 20]] && count(json_decode($chart["labels"])) === 3, json_encode($chart));
+check("Titel und Hoehe gehen an [djs-chart]", ($chart["title"] ?? "") === "Verlauf" && ($chart["height"] ?? "") === "20rem");
+chart_of('[djs_stat_chart value="days_3"]');
+check("Tage: zweiter Aufruf aus dem Zwischenspeicher", count($wpdb->queries) === 1);
+
+fresh(true);
+$chart = chart_of('[djs_stat_chart value="months_2" type="area"]');
+check("Monate: die letzten zwei, aeltester zuerst", json_decode($chart["values"] ?? "") === [[600, 8], [2000, 60]], json_encode($chart));
+check("Eigene Diagrammart", ($chart["type"] ?? "") === "area");
+fresh(true);
+$chart = chart_of('[djs_stat_chart value="years"]');
+check("Jahre: Balken, Monate eines Jahres zusammen", ($chart["type"] ?? "") === "bar" && json_decode($chart["labels"]) === ["2020", gmdate("Y")] && json_decode($chart["values"])[1][0] === 3000, json_encode($chart));
+
+fresh(true);
+$chart = chart_of('[djs_stat_chart value="devices"]');
+check("Verteilung: Ring mit Besuchen", ($chart["type"] ?? "") === "doughnut" && json_decode($chart["labels"]) === ["Desktop", "Phone", "Tablet"] && json_decode($chart["values"]) === [62, 35, 3], json_encode($chart));
+$chart = chart_of('[djs_stat_chart value="devices" top="2"]');
+check("Verteilung: Rest als Sonstige", json_decode($chart["labels"] ?? "") === ["Desktop", "Phone", "Other"] && json_decode($chart["values"]) === [62, 35, 3], json_encode($chart));
+fresh(true);
+$chart = chart_of('[djs_stat_chart value="browsers_total"]');
+check("Verteilung: Eintrag aus der Datenbank nur als JSON-Text", in_array("<b>x</b>", json_decode($chart["labels"] ?? "[]"), true), json_encode($chart));
+
+fresh(true);
+check("Unbekannter Wert und Zahl statt Verteilung: nichts", render_post('[djs_stat_chart value="hits"]') === "" && render_post('[djs_stat_chart value="views_30"]') === "" && $wpdb->queries === []);
+
+// Chart.js wird nur geladen, wenn die Seite ein Diagramm meldet
+$GLOBALS["djs_test_options"] += ["widget_text" => [], "widget_custom_html" => [], "widget_block" => []];
+$GLOBALS["wp_query"] = (object) ["posts" => [(object) ["post_content" => "Text ohne Diagramm"]]];
+check("Seite ohne Diagramm: nichts gemeldet", apply_filters("djs_charts_needed", "") === "");
+$GLOBALS["wp_query"]->posts[] = (object) ["post_content" => 'Text [djs_stat_chart value="months"]'];
+check("Seite mit [djs_stat_chart]: gemeldet", apply_filters("djs_charts_needed", "") === "declarative");
+check("Schon gemeldet bleibt", apply_filters("djs_charts_needed", "script") === "script");
+$GLOBALS["wp_query"] = (object) ["posts" => []];
+$GLOBALS["djs_test_options"]["widget_block"] = [3 => ["content" => '[djs_stat_chart value="devices"]']];
+check("Diagramm in einem Widget: gemeldet", apply_filters("djs_charts_needed", "") === "declarative");
 
 add_filter("djs_stat_cache_seconds", static fn() => 0);
 fresh(true);

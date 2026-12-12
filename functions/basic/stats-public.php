@@ -27,6 +27,16 @@ defined('ABSPATH') or die('Hm, Are you ok?');
 // (Laender) - eine Zeile mit den haeufigsten Eintraegen und ihrem Anteil an den Besuchen
 // ("Geraete: 62 % Desktop, 35 % Handy, 3 % Tablet"), Zeitraum wie oben, Anzahl mit top="3".
 //
+// Diagramme: [djs_stat_chart value="months_24"] zeichnet mit dem Diagramm-Baustein des
+// AngularJS-Plugins ([djs-chart], Chart.js lokal) - die Daten stehen in der Seite, es gibt keinen
+// Abruf danach.
+//   days_30      Besucher und Seitenaufrufe je Tag (2 bis 365 Tage, Linie)
+//   months_12    je Monat (2 bis 240, Balken; samt der aus Jetpack uebernommenen Monate)
+//   years        je Jahr
+//   devices, browsers, systems, sources, languages, origins   Verteilung der Besuche als Ring,
+//                Zeitraum wie oben, top="5" Eintraege, der Rest als "Sonstige"
+// Weitere Angaben: type (Diagrammart von [djs-chart]), title, height, class, id.
+//
 // Kurzcodes darf jeder setzen, der Beitraege schreibt - auch in der Vorschau eines Entwurfs. Die
 // Zahlen der Besucherstatistik sieht sonst nur, wer die Auswertung oeffnen darf (djs_stats_capability).
 // Der Kurzcode zeigt sie deshalb erst, wenn die Seite es unter Einstellungen > Besucherstatistik
@@ -50,6 +60,9 @@ const DJS_STAT_SHARE_TOP = 10;
 // Sekunden ohne Aufruf, nach denen ein Besuch nicht mehr als "online" gilt
 const DJS_STAT_ONLINE = 300;
 const DJS_STAT_MAX_DAYS = 365;
+
+// Verlauf fuer [djs_stat_chart]: Name => [Abschnitte ohne Angabe, hoechstens, Diagrammart]
+const DJS_STAT_CHART_SERIES = ["days" => [30, 365, "line"], "months" => [12, 240, "bar"], "years" => [0, 0, "bar"]];
 
 // Zerlegt eine Angabe wie "views_30" in [Wert, Zeitraum]; null, wenn es sie nicht gibt.
 function djs_stat_parse(string $key): ?array {
@@ -177,6 +190,161 @@ function djs_stat_shares(string $metric, string $period, int $top): ?string {
     }
     return implode(", ", $parts);
 }
+
+/* -------------------------------------------------------------------------
+ *  Diagramme
+ * ---------------------------------------------------------------------- */
+
+// Zerlegt die Angabe eines Verlaufs ("days_30", "months", "years") in [Name, Abschnitte]; null, wenn es ihn nicht gibt.
+function djs_stat_chart_parse(string $key): ?array {
+    $key = strtolower(trim($key));
+    if (!preg_match('/^([a-z]+)(?:_(\d{1,3}))?$/', $key, $m) || !isset(DJS_STAT_CHART_SERIES[$m[1]])) {
+        return null;
+    }
+    [$default, $max] = DJS_STAT_CHART_SERIES[$m[1]];
+    if ($max === 0) {
+        return isset($m[2]) ? null : [$m[1], 0];
+    }
+    $count = isset($m[2]) ? (int) $m[2] : $default;
+    return $count >= 2 && $count <= $max ? [$m[1], $count] : null;
+}
+
+// Besucher und Seitenaufrufe je Abschnitt, aeltester zuerst: [Abschnitt => [visitors, views]].
+// days: JJJJ-MM-TT aus den einzelnen Besuchen, Tage ohne Besuch mit 0.
+// months/years: JJJJ-MM bzw. JJJJ aus der Monatsstatistik (der laufende Monat mit dem Stand der
+// letzten taeglichen Zusammenfassung).
+function djs_stat_chart_rows(string $name, int $count): array {
+    global $wpdb;
+    $rows = [];
+    if ($name === "days") {
+        [$from, $to] = djs_stat_days((string) $count);
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $found = (array) $wpdb->get_results($wpdb->prepare("SELECT day k, COUNT(DISTINCT hash) visitors, COALESCE(SUM(views), 0) views FROM " . djs_stats_table("visits") . " WHERE day BETWEEN %s AND %s GROUP BY day", $from, $to), ARRAY_A);
+        $found = array_column($found, null, "k");
+        for ($time = strtotime($from . " UTC"), $end = strtotime($to . " UTC"); $time <= $end; $time += DAY_IN_SECONDS) {
+            $day = gmdate("Y-m-d", $time);
+            $rows[$day] = [(int) ($found[$day]["visitors"] ?? 0), (int) ($found[$day]["views"] ?? 0)];
+        }
+        return $rows;
+    }
+    $totals = djs_stats_month_totals($name === "years");
+    if ($count > 0) {
+        // neueste zuerst: die letzten $count
+        $totals = array_slice($totals, 0, $count, true);
+    }
+    foreach (array_reverse($totals, true) as $period => $t) {
+        $rows[(string) $period] = [(int) $t["visitors"], (int) $t["views"]];
+    }
+    return $rows;
+}
+
+// Beschriftung eines Abschnitts: "12.12.", "Dez. 2026", "2026"
+function djs_stat_chart_period(string $period): string {
+    if (strlen($period) === 10) {
+        return gmdate("j.n.", strtotime($period . " UTC"));
+    }
+    return strlen($period) === 7 ? date_i18n("M Y", strtotime($period . "-01 UTC"), true) : $period;
+}
+
+// Angaben fuer [djs-chart] zu einem Wert: type, labels, values, series (JSON); null, wenn die
+// Seite ihn nicht zeigt, es ihn nicht gibt oder keine Daten da sind.
+function djs_stat_chart_data(string $value, int $top): ?array {
+    if (!djs_stat_public()) {
+        return null;
+    }
+    $series = djs_stat_chart_parse($value);
+    if ($series) {
+        [$name, $count] = $series;
+        $rows = djs_stat_cached("chart_" . $name . "_" . $count, static fn(): array => djs_stat_chart_rows($name, $count));
+        if (!$rows || !array_filter(array_merge(...array_values($rows)))) {
+            return null;
+        }
+        return [
+            "type" => DJS_STAT_CHART_SERIES[$name][2],
+            "labels" => wp_json_encode(array_map("djs_stat_chart_period", array_map("strval", array_keys($rows)))),
+            "values" => wp_json_encode([array_column($rows, 0), array_column($rows, 1)]),
+            "series" => wp_json_encode([__("Visitors", DJS_EXTENSIONS_PLUGIN), __("Page views", DJS_EXTENSIONS_PLUGIN)]),
+        ];
+    }
+    $parsed = djs_stat_parse($value);
+    if (!$parsed || !isset(DJS_STAT_SHARES[$parsed[0]])) {
+        return null;
+    }
+    $dim = DJS_STAT_SHARES[$parsed[0]];
+    $period = $parsed[1];
+    $rows = djs_stat_cached($dim . "_" . $period, static fn(): array => djs_stat_share_rows($dim, $period));
+    $whole = array_sum($rows);
+    if ($whole < 1) {
+        return null;
+    }
+    $shown = array_slice($rows, 0, max(1, min(DJS_STAT_SHARE_TOP, $top)), true);
+    $labels = [];
+    foreach (array_keys($shown) as $entry) {
+        $labels[] = djs_stats_label($dim, (string) $entry);
+    }
+    $values = array_values($shown);
+    if ($whole > array_sum($shown)) {
+        $labels[] = __("Other", DJS_EXTENSIONS_PLUGIN);
+        $values[] = $whole - array_sum($shown);
+    }
+    return ["type" => "doughnut", "labels" => wp_json_encode($labels), "values" => wp_json_encode($values), "series" => wp_json_encode([__("Visits", DJS_EXTENSIONS_PLUGIN)])];
+}
+
+// The [djs_stat_chart value="months_24" type="bar" title="..."] shortcode
+function djs_stat_chart_shortcode($atts) {
+    $atts = shortcode_atts([
+        'value'  => 'months',
+        'top'    => '5',
+        'type'   => '',
+        'title'  => '',
+        'height' => '',
+        'class'  => '',
+        'id'     => '',
+    ], $atts);
+
+    $data = function_exists("djs_chart_shortcode") ? djs_stat_chart_data((string) $atts['value'], (int) $atts['top']) : null;
+    if ($data === null) {
+        // Besucher sehen nichts; wer es aendern kann, sieht den Grund
+        if (!current_user_can("manage_options")) {
+            return "";
+        }
+        return "<p>" . esc_html__("[djs_stat_chart]: nothing to show - unknown value, no data, the chart plugin (DJS-Wallstreet-Pro AngularJS) is missing, or the figures of the visitor statistics are not public (Settings > Visitor statistics).", DJS_EXTENSIONS_PLUGIN) . "</p>";
+    }
+    // Art, Titel, Hoehe, Klassen und id prueft [djs-chart] selbst
+    foreach (["type", "title", "height", "class", "id"] as $key) {
+        if ((string) $atts[$key] !== "") {
+            $data[$key] = (string) $atts[$key];
+        }
+    }
+    return djs_chart_shortcode($data);
+}
+add_shortcode('djs_stat_chart', 'djs_stat_chart_shortcode');
+
+// Chart.js laedt das AngularJS-Plugin nur auf Seiten mit einem Diagramm - es sucht nach
+// [djs-chart] im Text. Seiten mit [djs_stat_chart] meldet dieser Filter.
+add_filter("djs_charts_needed", static function ($needed) {
+    if ((string) $needed !== "") {
+        return $needed;
+    }
+    global $wp_query;
+    $texts = [];
+    foreach (($wp_query->posts ?? []) as $queried) {
+        $texts[] = (string) ($queried->post_content ?? "");
+    }
+    foreach (["widget_text", "widget_custom_html", "widget_block"] as $option) {
+        $texts[] = (string) maybe_serialize(get_option($option, []));
+    }
+    foreach ($texts as $text) {
+        if (stripos($text, "[djs_stat_chart") !== false) {
+            return "declarative";
+        }
+    }
+    return $needed;
+});
+
+/* -------------------------------------------------------------------------
+ *  Zahlen
+ * ---------------------------------------------------------------------- */
 
 // Die Zahl zu einem Wert und Zeitraum (aus djs_stat_parse); null, wenn die Seite sie nicht zeigt.
 function djs_stat_number(string $metric, string $period): ?int {
