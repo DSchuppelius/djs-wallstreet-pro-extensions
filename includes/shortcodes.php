@@ -10,8 +10,8 @@
 
 defined('ABSPATH') or die('Hm, Are you ok?');
 
-require_once "shortcodes_div.php";
-require_once "shortcodes_jetpack.php";
+require_once __DIR__ . "/shortcodes_div.php";
+require_once __DIR__ . "/shortcodes_jetpack.php";
 
 // Datum aus einem Kurzcode; null, wenn es keins ist. new DateTime() wirft dann eine Ausnahme, und ein
 // Tippfehler im Beitrag wuerde die ganze Seite beenden.

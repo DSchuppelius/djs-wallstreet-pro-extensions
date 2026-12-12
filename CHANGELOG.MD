@@ -1,5 +1,13 @@
 ### Versionhistory
 
+#### Version 1.22.6:
+    1. Files are included with their full path (__DIR__). A bare file name is looked up in the
+       current working directory first: WP-CLI run in the theme folder found the theme's files
+    2. Test: tests/includes.test.php fails on any include with a relative path
+    3. Note: the log entry "Translation loading for the djs-wallstreet-pro-extensions domain was
+       triggered too early" on every admin request came from DJS-Wallstreet-Pro-Core (the setup
+       of this plugin is created while loading) and is gone with core 1.0.4
+
 #### Version 1.22.5:
     1. Customizer defaults only from the setup: every setting in wallstreet_pro_options is
        registered with option_setting() (functions/customizer/customizer-extensions.php), which takes
