@@ -1273,3 +1273,7 @@ msgstr ""
 #: functions/basic/stats-admin.php
 msgid "Show them"
 msgstr ""
+
+#: functions/basic/stats-admin.php functions/basic/stats-public.php
+msgid "Possible bots (page views)"
+msgstr ""

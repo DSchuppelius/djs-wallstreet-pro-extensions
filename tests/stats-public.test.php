@@ -105,6 +105,13 @@ class Djs_Test_Db {
             return str_contains($query, "device") ? [["k" => "desktop", "visits" => "62"], ["k" => "mobile", "visits" => "35"], ["k" => "tablet", "visits" => "3"]]
                 : [["k" => "Firefox", "visits" => "2"], ["k" => "<b>x</b>", "visits" => "1"], ["k" => "Safari", "visits" => "1"], ["k" => "Edge", "visits" => "0"]];
         }
+        // Automatisierte Besuche: heute 300 Aufrufe, im laufenden Monat 500
+        if (str_contains($query, "GROUP BY day") && !str_contains($query, "NOT (")) {
+            return [["k" => gmdate("Y-m-d"), "views" => "300"]];
+        }
+        if (str_contains($query, "dim = 'auto'")) {
+            return [["month" => gmdate("Y-m"), "views" => "500"]];
+        }
         // Verlauf je Tag: nur zwei Tage haben Besuche
         if (str_contains($query, "GROUP BY day")) {
             return [["k" => gmdate("Y-m-d"), "visitors" => "7", "views" => "20"], ["k" => gmdate("Y-m-d", time() - 2 * 86400), "visitors" => "4", "views" => "9"]];
@@ -285,19 +292,25 @@ $GLOBALS["djs_test_admin"] = false;
 
 fresh(true);
 $chart = chart_of('[djs_stat_chart value="days_3" title="Verlauf" height="20rem"]');
-check("Tage: Linie mit zwei Reihen", ($chart["type"] ?? "") === "line" && json_decode($chart["series"]) === ["Visitors", "Page views"], json_encode($chart));
-check("Tage: jeder Tag, ohne Besuch 0", json_decode($chart["values"] ?? "") === [[4, 0, 7], [9, 0, 20]] && count(json_decode($chart["labels"])) === 3, json_encode($chart));
+check("Tage: Linie, moegliche Bots als dritte Reihe gestrichelt", ($chart["type"] ?? "") === "line" && json_decode($chart["series"]) === ["Visitors", "Page views", "Possible bots (page views)"] && ($chart["dashed"] ?? "") === "3" && !isset($chart["lines"]), json_encode($chart));
+check("Tage: jeder Tag, ohne Besuch 0", json_decode($chart["values"] ?? "") === [[4, 0, 7], [9, 0, 20], [0, 0, 300]] && count(json_decode($chart["labels"])) === 3, json_encode($chart));
+$plain = chart_of('[djs_stat_chart value="days_3" bots="0"]');
+check("bots=0: nur Besucher und Seitenaufrufe", json_decode($plain["series"] ?? "") === ["Visitors", "Page views"] && count(json_decode($plain["values"])) === 2 && !isset($plain["dashed"]), json_encode($plain));
 check("Titel und Hoehe gehen an [djs-chart]", ($chart["title"] ?? "") === "Verlauf" && ($chart["height"] ?? "") === "20rem");
 chart_of('[djs_stat_chart value="days_3"]');
-check("Tage: zweiter Aufruf aus dem Zwischenspeicher", count($wpdb->queries) === 1);
+check("Tage: zwei Abfragen, weitere Aufrufe aus dem Zwischenspeicher", count($wpdb->queries) === 2);
 
 fresh(true);
 $chart = chart_of('[djs_stat_chart value="months_2" type="area"]');
-check("Monate: die letzten zwei, aeltester zuerst", json_decode($chart["values"] ?? "") === [[600, 8], [2000, 60]], json_encode($chart));
+check("Monate: die letzten zwei, aeltester zuerst, Bots im laufenden", json_decode($chart["values"] ?? "") === [[600, 8], [2000, 60], [0, 500]], json_encode($chart));
 check("Eigene Diagrammart", ($chart["type"] ?? "") === "area");
+$chart = chart_of('[djs_stat_chart value="months_2"]');
+check("Monate: Balken mit den Bots als gestrichelte Linie darueber", ($chart["type"] ?? "") === "combo" && ($chart["lines"] ?? "") === "3" && ($chart["dashed"] ?? "") === "3", json_encode($chart));
+$chart = chart_of('[djs_stat_chart value="months_2" bots="no"]');
+check("Monate ohne Bots: Balken", ($chart["type"] ?? "") === "bar" && !isset($chart["lines"]), json_encode($chart));
 fresh(true);
 $chart = chart_of('[djs_stat_chart value="years"]');
-check("Jahre: Balken, Monate eines Jahres zusammen", ($chart["type"] ?? "") === "bar" && json_decode($chart["labels"]) === ["2020", gmdate("Y")] && json_decode($chart["values"])[1][0] === 3000, json_encode($chart));
+check("Jahre: Monate eines Jahres zusammen", json_decode($chart["labels"] ?? "") === ["2020", gmdate("Y")] && json_decode($chart["values"])[1][0] === 3000 && json_decode($chart["values"])[2] === [0, 500], json_encode($chart));
 
 fresh(true);
 $chart = chart_of('[djs_stat_chart value="devices"]');
@@ -326,8 +339,10 @@ check("Diagramm in einem Widget: gemeldet", apply_filters("djs_charts_needed", "
 fresh(true);
 render_post('[djs_stat value="views_7, online, devices_7, views_total"][djs_stat_chart value="days_7"]');
 $on_visits = array_filter($wpdb->queries, static fn(string $q): bool => str_contains($q, "wp_djs_stats_visits"));
-check("Sechs Abfragen auf die Besuche", count($on_visits) === 6, implode(" | ", $on_visits));
-check("Jede davon nur mit Lesern", count(array_filter($on_visits, static fn(string $q): bool => str_contains($q, "NOT (views >= " . DJS_STATS_VISIT_MAX_VIEWS))) === count($on_visits), implode(" | ", $on_visits));
+check("Sieben Abfragen auf die Besuche", count($on_visits) === 7, implode(" | ", $on_visits));
+$humans = array_filter($on_visits, static fn(string $q): bool => str_contains($q, "NOT (views >= " . DJS_STATS_VISIT_MAX_VIEWS));
+$bots = array_filter($on_visits, static fn(string $q): bool => !str_contains($q, "NOT (") && str_contains($q, "AND (views >= " . DJS_STATS_VISIT_MAX_VIEWS));
+check("Sechs davon nur mit Lesern, eine nur mit den automatisierten (gestrichelte Linie)", count($humans) === 6 && count($bots) === 1, implode(" | ", $on_visits));
 
 add_filter("djs_stat_cache_seconds", static fn() => 0);
 fresh(true);
