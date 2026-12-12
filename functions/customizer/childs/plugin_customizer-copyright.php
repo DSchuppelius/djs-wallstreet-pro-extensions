@@ -10,7 +10,7 @@
 
 defined('ABSPATH') or die('Hm, Are you ok?');
 
-class Plugin_Extension_Copyright_Customizer extends Plugin_Customizer {
+class Plugin_Extension_Copyright_Customizer extends Plugin_Extensions_Customizer {
     public function customize_register_panel($wp_customize) {
         $wp_customize->add_panel("wallstreet_copyright_setting", [
             "priority" => 900,
@@ -34,16 +34,9 @@ class Plugin_Extension_Copyright_Customizer extends Plugin_Customizer {
     }
 
     public function customize_register_settings_and_controls($wp_customize) {
-        $current_setup = Extensions_Plugin_Setup::instance();
-
-        if($this->is_djs_wallstreet_pro_theme)
-            $current_setup = DJS_Wallstreet_Pro_Theme_Setup::instance();
-
-        $wp_customize->add_setting($this->theme_options_name . "[cookieconsent_enabled]", [
-            "default" => false,
+        $this->option_setting($wp_customize, "cookieconsent_enabled", [
             "capability" => "edit_theme_options",
             "sanitize_callback" => "sanitize_boolean_field",
-            "type" => "option",
         ]);
 
         $wp_customize->add_control($this->theme_options_name . "[cookieconsent_enabled]", [
@@ -54,11 +47,9 @@ class Plugin_Extension_Copyright_Customizer extends Plugin_Customizer {
             "description" => esc_html__("enable if you want a cookie disclaimer on iframe media", DJS_EXTENSIONS_PLUGIN),
         ]);
 
-        $wp_customize->add_setting($this->theme_options_name . "[video_preview_enabled]", [
-            "default" => false,
+        $this->option_setting($wp_customize, "video_preview_enabled", [
             "capability" => "edit_theme_options",
             "sanitize_callback" => "sanitize_boolean_field",
-            "type" => "option",
         ]);
 
         $wp_customize->add_control($this->theme_options_name . "[video_preview_enabled]", [
@@ -69,10 +60,8 @@ class Plugin_Extension_Copyright_Customizer extends Plugin_Customizer {
             "description" => esc_html__("Shows the video's preview image above the consent notice and uses it for related posts. The server fetches the image once from the provider and keeps a copy in the uploads folder, so visitors load nothing from the provider. The images belong to the provider or the video's author - decide for yourself whether you may show copies of them.", DJS_EXTENSIONS_PLUGIN),
         ]);
 
-        $wp_customize->add_setting($this->theme_options_name . "[cookie_before]", [
-            "default" => djs_consent_default_text("cookie_before"),
+        $this->option_setting($wp_customize, "cookie_before", [
             "sanitize_callback" => "sanitize_link_field",
-            "type" => "option",
         ]);
 
         $wp_customize->add_control($this->theme_options_name . "[cookie_before]", [
@@ -81,10 +70,8 @@ class Plugin_Extension_Copyright_Customizer extends Plugin_Customizer {
             "type" => "textarea",
         ]);
 
-        $wp_customize->add_setting($this->theme_options_name . "[cookie_link]", [
-            "default" => esc_html__("Allow external content", DJS_EXTENSIONS_PLUGIN),
+        $this->option_setting($wp_customize, "cookie_link", [
             "sanitize_callback" => "sanitize_text_field",
-            "type" => "option",
         ]);
 
         $wp_customize->add_control($this->theme_options_name . "[cookie_link]", [
@@ -93,10 +80,8 @@ class Plugin_Extension_Copyright_Customizer extends Plugin_Customizer {
             "type" => "textarea",
         ]);
 
-        $wp_customize->add_setting($this->theme_options_name . "[cookie_after]", [
-            "default" => djs_consent_default_text("cookie_after"),
+        $this->option_setting($wp_customize, "cookie_after", [
             "sanitize_callback" => "sanitize_link_field",
-            "type" => "option",
         ]);
 
         $wp_customize->add_control($this->theme_options_name . "[cookie_after]", [
@@ -105,11 +90,9 @@ class Plugin_Extension_Copyright_Customizer extends Plugin_Customizer {
             "type" => "textarea",
         ]);
 
-        $wp_customize->add_setting($this->theme_options_name . "[scriptconsent_enabled]", [
-            "default" => false,
+        $this->option_setting($wp_customize, "scriptconsent_enabled", [
             "capability" => "edit_theme_options",
             "sanitize_callback" => "sanitize_boolean_field",
-            "type" => "option",
         ]);
 
         $wp_customize->add_control($this->theme_options_name . "[scriptconsent_enabled]", [
@@ -120,11 +103,9 @@ class Plugin_Extension_Copyright_Customizer extends Plugin_Customizer {
             "description" => esc_html__("enable if you want a disclaimer on external scripts", DJS_EXTENSIONS_PLUGIN),
         ]);
 
-        $wp_customize->add_setting($this->theme_options_name . "[consent_cookie_days]", [
-            "default" => 0,
+        $this->option_setting($wp_customize, "consent_cookie_days", [
             "capability" => "edit_theme_options",
             "sanitize_callback" => static fn($value) => min(365, absint($value)),
-            "type" => "option",
         ]);
 
         $wp_customize->add_control($this->theme_options_name . "[consent_cookie_days]", [
@@ -136,10 +117,8 @@ class Plugin_Extension_Copyright_Customizer extends Plugin_Customizer {
             "description" => esc_html__("How long a consent decision is remembered. 0 = until the browser is closed (session cookie). Applies to external scripts and external content - keep it in line with your privacy policy.", DJS_EXTENSIONS_PLUGIN),
         ]);
 
-        $wp_customize->add_setting($this->theme_options_name . "[script_before]", [
-            "default" => djs_consent_default_text("script_before"),
+        $this->option_setting($wp_customize, "script_before", [
             "sanitize_callback" => "sanitize_link_field",
-            "type" => "option",
         ]);
 
         $wp_customize->add_control($this->theme_options_name . "[script_before]", [
@@ -148,10 +127,8 @@ class Plugin_Extension_Copyright_Customizer extends Plugin_Customizer {
             "type" => "textarea",
         ]);
 
-        $wp_customize->add_setting($this->theme_options_name . "[script_link]", [
-            "default" => esc_html__("Allow scripts", DJS_EXTENSIONS_PLUGIN),
+        $this->option_setting($wp_customize, "script_link", [
             "sanitize_callback" => "sanitize_link_field",
-            "type" => "option",
         ]);
 
         $wp_customize->add_control($this->theme_options_name . "[script_link]", [
@@ -160,10 +137,8 @@ class Plugin_Extension_Copyright_Customizer extends Plugin_Customizer {
             "type" => "textarea",
         ]);
 
-        $wp_customize->add_setting($this->theme_options_name . "[noscript_link]", [
-            "default" => esc_html__("Decline", DJS_EXTENSIONS_PLUGIN),
+        $this->option_setting($wp_customize, "noscript_link", [
             "sanitize_callback" => "sanitize_link_field",
-            "type" => "option",
         ]);
 
         $wp_customize->add_control($this->theme_options_name . "[noscript_link]", [
@@ -172,10 +147,8 @@ class Plugin_Extension_Copyright_Customizer extends Plugin_Customizer {
             "type" => "textarea",
         ]);
 
-        $wp_customize->add_setting($this->theme_options_name . "[script_cookie_link]", [
-            "default" => esc_html__("Allow scripts and external content", DJS_EXTENSIONS_PLUGIN),
+        $this->option_setting($wp_customize, "script_cookie_link", [
             "sanitize_callback" => "sanitize_link_field",
-            "type" => "option",
         ]);
 
         $wp_customize->add_control($this->theme_options_name . "[script_cookie_link]", [
@@ -184,10 +157,8 @@ class Plugin_Extension_Copyright_Customizer extends Plugin_Customizer {
             "type" => "textarea",
         ]);
 
-        $wp_customize->add_setting($this->theme_options_name . "[script_cookie_nolink]", [
-            "default" => esc_html__("Decline", DJS_EXTENSIONS_PLUGIN),
+        $this->option_setting($wp_customize, "script_cookie_nolink", [
             "sanitize_callback" => "sanitize_link_field",
-            "type" => "option",
         ]);
 
         $wp_customize->add_control($this->theme_options_name . "[script_cookie_nolink]", [

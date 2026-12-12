@@ -1,5 +1,18 @@
 ### Versionhistory
 
+#### Version 1.22.5:
+    1. Customizer defaults only from the setup: every setting in wallstreet_pro_options is
+       registered with option_setting() (functions/customizer/customizer-extensions.php), which takes
+       the default from plugin_setup_data.php. Before, every registration brought its own copy of the
+       value (texts of the consent notices, switches, days of the consent cookie) - the same values
+       so far, but a second place to keep in step. The theme sets the same defaults itself since
+       3.48.2; with an older theme or another theme they come from the plugin
+    2. Removed: an unused variable in the settings of the consent notices that pointed to the setup
+       of the theme when it is active - the keys of the notices belong to this plugin
+    3. Test: tests/customizer-defaults.test.php - with the theme DJS-Wallstreet-Pro and with another
+       one every option comes from option_setting() with the value of the setup, switches have
+       true/false
+
 #### Version 1.22.4:
     1. Visitor statistics: the limit of new visits per IP address only applies to addresses of
        visitors. A private or reserved address (10/8, 172.16/12, 192.168/16, fc00::/7, loopback,
