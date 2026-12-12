@@ -6,7 +6,7 @@
 ## Developing
 
 -   **Contributors:** DSchuppelius
--   **Version:** 1.22.4
+-   **Version:** 1.22.5
 -   **Requires at least:** 5.3
 -   **Tested up to:** 6.0
 -   **Requires PHP:** 5.6
@@ -25,3 +25,7 @@ the WordPress installation the plugin lives in (or of the directory given as fir
 
     php tests/shortcodes.test.php [wordpress-directory]
     php tests/stats.test.php [wordpress-directory]
+
+`tests/customizer-defaults.test.php` runs without WordPress: settings in `wallstreet_pro_options`
+are registered with `option_setting()` (`functions/customizer/customizer-extensions.php`), their
+default comes only from `plugin_setup_data.php`.

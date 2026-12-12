@@ -42,6 +42,7 @@ if (defined('DJS_CORE_PLUGIN_CLASSES_PATH') && file_exists(DJS_CORE_PLUGIN_CLASS
     require_once DJS_EXTENSIONS_PLUGIN_FUNCTIONS_PATH . "basic/stats-network.php";
 
     require_once(DJS_EXTENSIONS_PLUGIN_FUNCTIONS_PATH . "customizer/plugin_customizer.php");
+    require_once(DJS_EXTENSIONS_PLUGIN_FUNCTIONS_PATH . "customizer/customizer-extensions.php");
     require_once(DJS_EXTENSIONS_PLUGIN_FUNCTIONS_PATH . "customizer/childs/plugin_customizer-global.php");
     require_once(DJS_EXTENSIONS_PLUGIN_FUNCTIONS_PATH . "customizer/childs/plugin_customizer-copyright.php");
 

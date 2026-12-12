@@ -10,7 +10,7 @@
 
 defined('ABSPATH') or die('Hm, Are you ok?');
 
-class Plugin_Extension_Global_Customizer extends Plugin_Customizer {
+class Plugin_Extension_Global_Customizer extends Plugin_Extensions_Customizer {
     public function customize_register_panel($wp_customize) {
         $wp_customize->add_panel("extension_panel_settings", [
             "title" => esc_html__("Extension options", DJS_EXTENSIONS_PLUGIN),
@@ -36,11 +36,9 @@ class Plugin_Extension_Global_Customizer extends Plugin_Customizer {
     }
 
     private function register_symolicfontcontrols($wp_customize) {
-        $wp_customize->add_setting($this->theme_options_name . "[symbolfonts_enabled]", [
-            "default" => $this->is_djs_wallstreet_pro_theme,
+        $this->option_setting($wp_customize, "symbolfonts_enabled", [
             "capability" => "edit_theme_options",
             "sanitize_callback" => "sanitize_boolean_field",
-            "type" => "option",
         ]);
 
         $wp_customize->add_control($this->theme_options_name . "[symbolfonts_enabled]", [
