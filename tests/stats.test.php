@@ -148,5 +148,60 @@ $_GET = ["range" => "custom", "from" => "2999-01-01", "to" => "2999-02-01"];
 $f = djs_stats_filters();
 check("Zeitraum in der Zukunft: nur heute", $f["from"] === $today && $f["to"] === $today && $f["days"] === 1, $f["from"] . " - " . $f["to"]);
 
+/* -------------------------------------------------------------------------
+ *  Automatisierte Besuche
+ * ---------------------------------------------------------------------- */
+
+// Die Bedingung ist SQL - gerechnet wird sie hier mit SQLite (dieselbe Schreibweise)
+if (class_exists("SQLite3")) {
+    $db = new SQLite3(":memory:");
+    $db->exec("CREATE TABLE v (name TEXT, views INTEGER, seconds INTEGER)");
+    $cases = [
+        // [Besuch, Aufrufe, Sekunden, automatisiert?] - die ersten sechs vom 10.12.2026
+        ["Crawler ohne Verweildauer an der Hoechstzahl", 300, 0, true],
+        ["Crawler ohne Verweildauer, 133 Seiten", 133, 0, true],
+        ["Crawler ohne Verweildauer, 36 Seiten", 36, 0, true],
+        ["Testlauf: 300 Seiten in 389 s", 300, 389, true],
+        ["Lange Sitzung: 191 Seiten in 1101 s", 191, 1101, false],
+        ["Lange Sitzung: 168 Seiten in 1732 s", 168, 1732, false],
+        ["Hoechstzahl auch mit langer Verweildauer", 300, 9000, true],
+        ["Ein Aufruf ohne Verweildauer (Absprung)", 1, 0, false],
+        ["19 Seiten ohne Verweildauer: unter der Schwelle", 19, 0, false],
+        ["20 Seiten in 39 s", 20, 39, true],
+        ["20 Seiten in 40 s", 20, 40, false],
+        ["Leser: 5 Seiten in 4 s", 5, 4, false],
+    ];
+    foreach ($cases as [$name, $views, $seconds]) {
+        $db->exec("INSERT INTO v VALUES ('" . SQLite3::escapeString($name) . "', $views, $seconds)");
+    }
+    $auto = [];
+    $result = $db->query("SELECT name FROM v WHERE " . djs_stats_auto_sql("v"));
+    while ($row = $result->fetchArray(SQLITE3_ASSOC)) {
+        $auto[] = $row["name"];
+    }
+    $human = (int) $db->querySingle("SELECT COUNT(*) FROM v WHERE " . djs_stats_human_sql());
+    foreach ($cases as [$name, $views, $seconds, $expected]) {
+        check("Automatisiert? $name", in_array($name, $auto, true) === $expected);
+    }
+    check("Leser sind alle uebrigen", $human === count($cases) - count($auto), (string) $human);
+    add_filter("djs_stats_auto_views", static fn() => 50);
+    add_filter("djs_stats_auto_seconds", static fn() => 1);
+    check("Schwellen ueber Filter", (int) $db->querySingle("SELECT COUNT(*) FROM v WHERE " . djs_stats_auto_sql()) === 4);
+    remove_all_filters("djs_stats_auto_views");
+    remove_all_filters("djs_stats_auto_seconds");
+}
+
+$_GET = ["range" => "7"];
+[$where] = djs_stats_cond(djs_stats_filters());
+check("Auswertung zaehlt nur Leser", str_contains($where, "NOT (v.views >= " . DJS_STATS_VISIT_MAX_VIEWS), $where);
+$_GET = ["range" => "7", "auto" => "1"];
+$f = djs_stats_filters();
+[$where] = djs_stats_cond($f);
+check("Filter auto: nur die automatisierten", ($f["auto"] ?? "") === "1" && str_contains($where, "(v.views >= ") && !str_contains($where, "NOT ("), $where);
+$_GET = ["range" => "7", "auto" => "ja"];
+check("Filter auto nur mit 1", !isset(djs_stats_filters()["auto"]));
+check("Filter auto bleibt in der Adresse", in_array("auto", djs_stats_filter_keys(), true));
+$_GET = [];
+
 echo $failed === 0 ? "OK: $count Pruefungen\n" : "$failed von $count Pruefungen fehlgeschlagen\n";
 exit($failed === 0 ? 0 : 1);

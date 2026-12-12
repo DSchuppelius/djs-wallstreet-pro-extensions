@@ -42,6 +42,8 @@ defined('ABSPATH') or die('Hm, Are you ok?');
 // Der Kurzcode zeigt sie deshalb erst, wenn die Seite es unter Einstellungen > Besucherstatistik
 // erlaubt ("public"). Beitraege und Kommentare sind ohnehin oeffentlich.
 //
+// Automatisierte Besuche (Crawler, Testlaeufe - stats.php) zaehlen in keiner dieser Zahlen mit.
+//
 // Die Abfragen laufen hoechstens alle fuenf Minuten (online: jede Minute), dazwischen gilt der
 // gemerkte Wert (Filter djs_stat_cache_seconds).
 
@@ -105,7 +107,7 @@ function djs_stat_days(string $period): array {
 // visits, visitors, views und countries der einzelnen Besuche zwischen zwei Tagen
 function djs_stat_range(string $from, string $to): array {
     global $wpdb;
-    $row = $wpdb->get_row($wpdb->prepare("SELECT COUNT(*) visits, COUNT(DISTINCT hash) visitors, COALESCE(SUM(views), 0) views, COUNT(DISTINCT NULLIF(country, '')) countries FROM " . djs_stats_table("visits") . " WHERE day BETWEEN %s AND %s", $from, $to), ARRAY_A);
+    $row = $wpdb->get_row($wpdb->prepare("SELECT COUNT(*) visits, COUNT(DISTINCT hash) visitors, COALESCE(SUM(views), 0) views, COUNT(DISTINCT NULLIF(country, '')) countries FROM " . djs_stats_table("visits") . " WHERE day BETWEEN %s AND %s AND " . djs_stats_human_sql(), $from, $to), ARRAY_A);
     return array_map("intval", is_array($row) ? $row : []) + ["visits" => 0, "visitors" => 0, "views" => 0, "countries" => 0];
 }
 
@@ -126,14 +128,14 @@ function djs_stat_total(): array {
     // Laender: eigene (dim country) und die von Jetpack (jp-country), jedes einmal
     $months = djs_stats_table("months");
     $visits = djs_stats_table("visits");
-    $sum["countries"] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM (SELECT UPPER(k) c FROM $months WHERE dim IN ('country', 'jp-country') AND k <> '' UNION SELECT UPPER(country) FROM $visits WHERE day >= %s AND country <> '') t", $month . "-01"));
+    $sum["countries"] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM (SELECT UPPER(k) c FROM $months WHERE dim IN ('country', 'jp-country') AND k <> '' UNION SELECT UPPER(country) FROM $visits WHERE day >= %s AND country <> '' AND " . djs_stats_human_sql() . ") t", $month . "-01"));
     return $sum;
 }
 
 function djs_stat_online(): int {
     global $wpdb;
     // der Tag grenzt ein (Index), last_seen entscheidet
-    return (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM " . djs_stats_table("visits") . " WHERE day >= %s AND last_seen >= %d", wp_date("Y-m-d", time() - DAY_IN_SECONDS), time() - DJS_STAT_ONLINE));
+    return (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM " . djs_stats_table("visits") . " WHERE day >= %s AND last_seen >= %d AND " . djs_stats_human_sql(), wp_date("Y-m-d", time() - DAY_IN_SECONDS), time() - DJS_STAT_ONLINE));
 }
 
 // Besuche je Eintrag einer Auswertung, haeufigste zuerst: [Eintrag => Besuche]. Ohne Angabe
@@ -146,7 +148,7 @@ function djs_stat_share_rows(string $dim, string $period): array {
     } else {
         $column = DJS_STATS_MONTH_DIMS[$dim][0];
         [$from, $to] = djs_stat_days($period);
-        $rows = $wpdb->get_results($wpdb->prepare("SELECT $column k, COUNT(*) visits FROM " . djs_stats_table("visits") . " WHERE day BETWEEN %s AND %s AND $column <> '' GROUP BY k ORDER BY visits DESC, k LIMIT %d", $from, $to, DJS_STAT_SHARE_ROWS), ARRAY_A);
+        $rows = $wpdb->get_results($wpdb->prepare("SELECT $column k, COUNT(*) visits FROM " . djs_stats_table("visits") . " WHERE day BETWEEN %s AND %s AND $column <> '' AND " . djs_stats_human_sql() . " GROUP BY k ORDER BY visits DESC, k LIMIT %d", $from, $to, DJS_STAT_SHARE_ROWS), ARRAY_A);
     }
     $shares = [];
     foreach ((array) $rows as $row) {
@@ -219,7 +221,7 @@ function djs_stat_chart_rows(string $name, int $count): array {
     if ($name === "days") {
         [$from, $to] = djs_stat_days((string) $count);
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-        $found = (array) $wpdb->get_results($wpdb->prepare("SELECT day k, COUNT(DISTINCT hash) visitors, COALESCE(SUM(views), 0) views FROM " . djs_stats_table("visits") . " WHERE day BETWEEN %s AND %s GROUP BY day", $from, $to), ARRAY_A);
+        $found = (array) $wpdb->get_results($wpdb->prepare("SELECT day k, COUNT(DISTINCT hash) visitors, COALESCE(SUM(views), 0) views FROM " . djs_stats_table("visits") . " WHERE day BETWEEN %s AND %s AND " . djs_stats_human_sql() . " GROUP BY day", $from, $to), ARRAY_A);
         $found = array_column($found, null, "k");
         for ($time = strtotime($from . " UTC"), $end = strtotime($to . " UTC"); $time <= $end; $time += DAY_IN_SECONDS) {
             $day = gmdate("Y-m-d", $time);

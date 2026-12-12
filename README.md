@@ -6,7 +6,7 @@
 ## Developing
 
 -   **Contributors:** DSchuppelius
--   **Version:** 1.24.0
+-   **Version:** 1.25.0
 -   **Requires at least:** 5.3
 -   **Tested up to:** 6.0
 -   **Requires PHP:** 5.6
@@ -60,6 +60,16 @@ Chart.js served locally). The data is part of the page, nothing is fetched after
 
 `type` takes any chart type of `[djs-chart]` (bar, hbar, line, area, pie, doughnut ...), `title`,
 `height`, `class` and `id` are passed on. The setting "Show figures publicly" applies here too.
+
+## Visitor statistics: automated visits
+
+Crawlers and test runs that execute JavaScript and do not identify themselves as bots report
+their page views like a visitor. A visit counts as automated when it reached the maximum of 300
+page views, or when it viewed at least 20 pages with less than 2 seconds per page on average
+(crawlers usually report no time at all). Such visits stay stored but are left out everywhere:
+evaluation, monthly statistics, `[djs_stat]` and `[djs_stat_chart]`. The evaluation states how
+many there are in the period and shows them on request. Filters: `djs_stats_auto_views`,
+`djs_stats_auto_seconds`.
 
 ## Tests
 

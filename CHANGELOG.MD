@@ -1,5 +1,19 @@
 ### Versionhistory
 
+#### Version 1.25.0:
+    1. Visitor statistics: automated visits are no longer counted. Crawlers and test runs that
+       execute JavaScript and do not identify themselves as bots reported their page views like
+       a visitor - on one day 15 of 203 visits accounted for 3,400 of 3,850 page views. A visit
+       counts as automated when it reached the maximum of 300 page views or viewed at least 20
+       pages with less than 2 seconds per page on average (filters djs_stats_auto_views,
+       djs_stats_auto_seconds). Such visits stay stored but are left out of the evaluation, the
+       network view, the monthly statistics, [djs_stat] and [djs_stat_chart]
+    2. Evaluation: a line below the key figures states how many automated visits and page views
+       are left out in the period; "Show them" lists only these (also for the CSV export)
+    3. The summary of the current month follows with its next daily run; months that are already
+       closed keep their figures
+    4. Tests: the rule is checked with the visits of that day (tests/stats.test.php)
+
 #### Version 1.24.0:
     1. New shortcode [djs_stat_chart]: the figures of the visitor statistics as charts, drawn by
        the chart component of DJS-Wallstreet-Pro AngularJS ([djs-chart]). days_30, months_12 and

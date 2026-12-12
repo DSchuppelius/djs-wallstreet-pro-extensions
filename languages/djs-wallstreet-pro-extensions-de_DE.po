@@ -1388,3 +1388,20 @@ msgstr "Sonstige"
 #: functions/basic/stats-public.php
 msgid "[djs_stat_chart]: nothing to show - unknown value, no data, the chart plugin (DJS-Wallstreet-Pro AngularJS) is missing, or the figures of the visitor statistics are not public (Settings > Visitor statistics)."
 msgstr "[djs_stat_chart]: nichts anzuzeigen - unbekannter Wert, keine Daten, das Diagramm-Plugin (DJS-Wallstreet-Pro AngularJS) fehlt, oder die Zahlen der Besucherstatistik sind nicht öffentlich (Einstellungen > Besucherstatistik)."
+
+#: functions/basic/stats-admin.php
+msgid "Automated visits"
+msgstr "Automatisierte Besuche"
+
+#: functions/basic/stats-admin.php
+msgid "only these"
+msgstr "nur diese"
+
+#: functions/basic/stats-admin.php
+#, php-format
+msgid "Not counted: %1$s automated visits with %2$s page views (crawlers and test runs that load pages faster than anyone reads)."
+msgstr "Nicht mitgezählt: %1$s automatisierte Besuche mit %2$s Seitenaufrufen (Crawler und Testläufe, die Seiten schneller laden, als jemand liest)."
+
+#: functions/basic/stats-admin.php
+msgid "Show them"
+msgstr "Anzeigen"

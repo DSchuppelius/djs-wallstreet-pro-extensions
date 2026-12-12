@@ -40,8 +40,10 @@ function djs_stats_rollup_month(string $month, bool $final = false): void {
     $months = djs_stats_table("months");
     $from = $month . "-01";
     $to = gmdate("Y-m-t", strtotime($from . " UTC"));
+    // automatisierte Besuche (stats.php) zaehlen nicht mit
+    $human = djs_stats_human_sql("v");
     $sums = "COUNT(*) visits, COUNT(DISTINCT v.hash) visitors, COALESCE(SUM(v.views), 0) views, COALESCE(SUM(v.views = 1), 0) bounces, COALESCE(SUM(v.seconds), 0) seconds";
-    $total = $wpdb->get_row($wpdb->prepare("SELECT $sums FROM $visits v WHERE v.day BETWEEN %s AND %s", $from, $to), ARRAY_A);
+    $total = $wpdb->get_row($wpdb->prepare("SELECT $sums FROM $visits v WHERE v.day BETWEEN %s AND %s AND $human", $from, $to), ARRAY_A);
     if (!$total || (int) $total["visits"] === 0) {
         return;
     }
@@ -53,12 +55,12 @@ function djs_stats_rollup_month(string $month, bool $final = false): void {
     }
     $rows = [["total", ""] + [2 => $total]];
     foreach (DJS_STATS_MONTH_DIMS as $dim => [$column, $limit]) {
-        foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT v.$column k, $sums FROM $visits v WHERE v.day BETWEEN %s AND %s GROUP BY k ORDER BY visits DESC, k LIMIT %d", $from, $to, $limit), ARRAY_A) as $row) {
+        foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT v.$column k, $sums FROM $visits v WHERE v.day BETWEEN %s AND %s AND $human GROUP BY k ORDER BY visits DESC, k LIMIT %d", $from, $to, $limit), ARRAY_A) as $row) {
             $rows[] = [$dim, (string) $row["k"], $row];
         }
     }
     // Seiten: views = Aufrufe der Seite, visits = Besuche mit dieser Seite, seconds = Zeit auf der Seite
-    foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT p.path k, COUNT(*) views, COUNT(DISTINCT p.visit_id) visits, COALESCE(SUM(p.seconds), 0) seconds FROM $views p JOIN $visits v ON v.id = p.visit_id WHERE v.day BETWEEN %s AND %s AND p.kind <> '404' GROUP BY k ORDER BY views DESC, k LIMIT %d", $from, $to, DJS_STATS_MONTH_PAGES), ARRAY_A) as $row) {
+    foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT p.path k, COUNT(*) views, COUNT(DISTINCT p.visit_id) visits, COALESCE(SUM(p.seconds), 0) seconds FROM $views p JOIN $visits v ON v.id = p.visit_id WHERE v.day BETWEEN %s AND %s AND $human AND p.kind <> '404' GROUP BY k ORDER BY views DESC, k LIMIT %d", $from, $to, DJS_STATS_MONTH_PAGES), ARRAY_A) as $row) {
         $rows[] = ["page", (string) $row["k"], $row];
     }
     // aus Jetpack uebernommene Werte (stats-jetpack.php) bleiben stehen

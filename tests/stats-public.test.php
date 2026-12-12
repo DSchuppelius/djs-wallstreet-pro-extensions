@@ -322,6 +322,13 @@ $GLOBALS["wp_query"] = (object) ["posts" => []];
 $GLOBALS["djs_test_options"]["widget_block"] = [3 => ["content" => '[djs_stat_chart value="devices"]']];
 check("Diagramm in einem Widget: gemeldet", apply_filters("djs_charts_needed", "") === "declarative");
 
+// Automatisierte Besuche (stats.php) zaehlen in keiner Abfrage auf die Besuche mit
+fresh(true);
+render_post('[djs_stat value="views_7, online, devices_7, views_total"][djs_stat_chart value="days_7"]');
+$on_visits = array_filter($wpdb->queries, static fn(string $q): bool => str_contains($q, "wp_djs_stats_visits"));
+check("Sechs Abfragen auf die Besuche", count($on_visits) === 6, implode(" | ", $on_visits));
+check("Jede davon nur mit Lesern", count(array_filter($on_visits, static fn(string $q): bool => str_contains($q, "NOT (views >= " . DJS_STATS_VISIT_MAX_VIEWS))) === count($on_visits), implode(" | ", $on_visits));
+
 add_filter("djs_stat_cache_seconds", static fn() => 0);
 fresh(true);
 render_post('[djs_stat value="views_7"][djs_stat value="views_7"]');

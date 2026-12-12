@@ -121,12 +121,15 @@ function djs_stats_filters(): array {
     if (in_array($get("dur"), ["a", "b", "c", "d"], true)) {
         $f["dur"] = $get("dur");
     }
+    if ($get("auto") === "1") {
+        $f["auto"] = "1";
+    }
     return $f;
 }
 
 // Namen der Filter, die ausser dem Zeitraum gesetzt sein koennen
 function djs_stats_filter_keys(): array {
-    return array_merge(array_keys(DJS_STATS_DIMS), ["page_path", "depth", "dur"]);
+    return array_merge(array_keys(DJS_STATS_DIMS), ["page_path", "depth", "dur", "auto"]);
 }
 
 // Adresse der Auswertung mit den Filtern aus $f, geaendert um $change (null entfernt einen Filter).
@@ -156,7 +159,8 @@ function djs_stats_url(array $f, array $change = []): string {
 
 // Bedingung fuer die Abfragen: [SQL, Werte]. v = Besuche, p = Aufrufe (nur mit $views im FROM).
 function djs_stats_cond(array $f, bool $views = false): array {
-    $sql = ["v.day BETWEEN %s AND %s"];
+    // automatisierte Besuche (stats.php) zaehlen nicht mit - ausser sie sind gefragt
+    $sql = ["v.day BETWEEN %s AND %s", isset($f["auto"]) ? djs_stats_auto_sql("v") : djs_stats_human_sql("v")];
     $args = [$f["from"], $f["to"]];
     foreach (DJS_STATS_DIMS as $key => $column) {
         if (isset($f[$key])) {
@@ -296,6 +300,8 @@ function djs_stats_fixed_labels(string $key): array {
                 "a" => __("Under 10 seconds", DJS_EXTENSIONS_PLUGIN), "b" => __("10 to 59 seconds", DJS_EXTENSIONS_PLUGIN),
                 "c" => __("1 to 5 minutes", DJS_EXTENSIONS_PLUGIN), "d" => __("Over 5 minutes", DJS_EXTENSIONS_PLUGIN),
             ];
+        case "auto":
+            return ["1" => __("only these", DJS_EXTENSIONS_PLUGIN)];
     }
     return [];
 }
@@ -331,7 +337,7 @@ function djs_stats_filter_names(): array {
         "country" => __("Country", DJS_EXTENSIONS_PLUGIN), "device" => __("Device", DJS_EXTENSIONS_PLUGIN), "browser" => __("Browser", DJS_EXTENSIONS_PLUGIN),
         "os" => __("Operating system", DJS_EXTENSIONS_PLUGIN), "lang" => __("Language", DJS_EXTENSIONS_PLUGIN), "entry" => __("Entry page", DJS_EXTENSIONS_PLUGIN),
         "exit" => __("Exit page", DJS_EXTENSIONS_PLUGIN), "page_path" => __("Page", DJS_EXTENSIONS_PLUGIN), "depth" => __("Pages per visit", DJS_EXTENSIONS_PLUGIN),
-        "dur" => __("Visit duration", DJS_EXTENSIONS_PLUGIN),
+        "dur" => __("Visit duration", DJS_EXTENSIONS_PLUGIN), "auto" => __("Automated visits", DJS_EXTENSIONS_PLUGIN),
     ];
 }
 
@@ -677,6 +683,16 @@ function djs_stats_admin_page(): void {
     echo djs_stats_tile(__("Avg. visit duration", DJS_EXTENSIONS_PLUGIN), $now["visits"] ? djs_stats_duration($now["seconds"] / $now["visits"]) : "–", $per($now, "seconds"), $per($before, "seconds"), __("Time the pages were visible and in use.", DJS_EXTENSIONS_PLUGIN)); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
     echo "</div>";
 
+    // Automatisierte Besuche zaehlen nicht mit - hier steht, wie viele es sind
+    if (!isset($f["auto"])) {
+        $auto = djs_stats_totals(["auto" => "1"] + $f);
+        if ($auto["visits"] > 0) {
+            /* translators: 1: Anzahl Besuche, 2: Anzahl Seitenaufrufe */
+            echo '<p class="description">' . esc_html(sprintf(__('Not counted: %1$s automated visits with %2$s page views (crawlers and test runs that load pages faster than anyone reads).', DJS_EXTENSIONS_PLUGIN), number_format_i18n($auto["visits"]), number_format_i18n($auto["views"])))
+                . ' <a href="' . esc_url(djs_stats_url($f, ["auto" => "1"])) . '">' . esc_html__("Show them", DJS_EXTENSIONS_PLUGIN) . "</a></p>";
+        }
+    }
+
     // Verlauf
     $series = djs_stats_series($f);
     $values = [array_column($series, "views"), array_column($series, "visitors")];
@@ -786,7 +802,7 @@ function djs_stats_network_data(array $f): array {
         $own = $wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s", $wpdb->esc_like($table))) === $table;
         $bucket = $monthly ? "DATE_FORMAT(day, '%%Y-%%m')" : "day";
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-        $rows = !$own ? [] : (array) $wpdb->get_results($wpdb->prepare("SELECT $bucket b, COUNT(*) visits, COUNT(DISTINCT hash) visitors, COALESCE(SUM(views), 0) views, COALESCE(SUM(views = 1), 0) bounces, COALESCE(SUM(seconds), 0) seconds FROM $table WHERE day BETWEEN %s AND %s GROUP BY b", $f["from"], $f["to"]), ARRAY_A);
+        $rows = !$own ? [] : (array) $wpdb->get_results($wpdb->prepare("SELECT $bucket b, COUNT(*) visits, COUNT(DISTINCT hash) visitors, COALESCE(SUM(views), 0) views, COALESCE(SUM(views = 1), 0) bounces, COALESCE(SUM(seconds), 0) seconds FROM $table WHERE day BETWEEN %s AND %s AND " . djs_stats_human_sql() . " GROUP BY b", $f["from"], $f["to"]), ARRAY_A);
         $total = ["visits" => 0, "visitors" => 0, "views" => 0, "bounces" => 0, "seconds" => 0];
         $buckets = [];
         foreach ($rows as $row) {
