@@ -12,6 +12,9 @@ defined('ABSPATH') or die('Hm, Are you ok?');
 
 // Monats- und Jahresstatistik der Besucherstatistik (stats.php).
 //
+// Je Monat: dim "total" (Summen), die Auswertungen aus DJS_STATS_MONTH_DIMS, "page", "auto"
+// (automatisierte Besuche, nicht in den Summen) und was aus Jetpack uebernommen wurde ("jetpack", "jp-...").
+//
 // Die einzelnen Besuche werden nach der eingestellten Frist geloescht. Damit die Zahlen davor
 // nicht verloren gehen, wird jeder Monat zusammengefasst und dauerhaft aufbewahrt: Summen des
 // Monats und je Auswertung (Seiten, Herkunft, Land ...) die haeufigsten Eintraege. Aus den
@@ -54,6 +57,12 @@ function djs_stats_rollup_month(string $month, bool $final = false): void {
         }
     }
     $rows = [["total", ""] + [2 => $total]];
+    // Was automatisierte Besuche aufgerufen haben, steht daneben (dim "auto") - fuer die
+    // gestrichelte Linie im Verlauf (stats-public.php); in "total" und den Auswertungen fehlt es
+    $auto = $wpdb->get_row($wpdb->prepare("SELECT $sums FROM $visits v WHERE v.day BETWEEN %s AND %s AND " . djs_stats_auto_sql("v"), $from, $to), ARRAY_A);
+    if ($auto && (int) $auto["visits"] > 0) {
+        $rows[] = ["auto", "", $auto];
+    }
     foreach (DJS_STATS_MONTH_DIMS as $dim => [$column, $limit]) {
         foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT v.$column k, $sums FROM $visits v WHERE v.day BETWEEN %s AND %s AND $human GROUP BY k ORDER BY visits DESC, k LIMIT %d", $from, $to, $limit), ARRAY_A) as $row) {
             $rows[] = [$dim, (string) $row["k"], $row];

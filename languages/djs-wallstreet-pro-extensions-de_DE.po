@@ -1405,3 +1405,7 @@ msgstr "Nicht mitgezählt: %1$s automatisierte Besuche mit %2$s Seitenaufrufen (
 #: functions/basic/stats-admin.php
 msgid "Show them"
 msgstr "Anzeigen"
+
+#: functions/basic/stats-admin.php functions/basic/stats-public.php
+msgid "Possible bots (page views)"
+msgstr "Mögliche Bots (Seitenaufrufe)"

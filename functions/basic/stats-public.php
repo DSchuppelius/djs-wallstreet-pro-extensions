@@ -33,6 +33,8 @@ defined('ABSPATH') or die('Hm, Are you ok?');
 //   days_30      Besucher und Seitenaufrufe je Tag (2 bis 365 Tage, Linie)
 //   months_12    je Monat (2 bis 240, Balken; samt der aus Jetpack uebernommenen Monate)
 //   years        je Jahr
+//                Im Verlauf laeuft gestrichelt mit, was automatisierte Besuche (moegliche Bots)
+//                aufgerufen haben - in Besuchern und Seitenaufrufen fehlt es. Ohne: bots="0"
 //   devices, browsers, systems, sources, languages, origins   Verteilung der Besuche als Ring,
 //                Zeitraum wie oben, top="5" Eintraege, der Rest als "Sonstige"
 // Weitere Angaben: type (Diagrammart von [djs-chart]), title, height, class, id.
@@ -211,7 +213,8 @@ function djs_stat_chart_parse(string $key): ?array {
     return $count >= 2 && $count <= $max ? [$m[1], $count] : null;
 }
 
-// Besucher und Seitenaufrufe je Abschnitt, aeltester zuerst: [Abschnitt => [visitors, views]].
+// Besucher und Seitenaufrufe je Abschnitt, aeltester zuerst: [Abschnitt => [visitors, views, auto]].
+// auto = Aufrufe der automatisierten Besuche (stats.php) - in visitors und views nicht enthalten.
 // days: JJJJ-MM-TT aus den einzelnen Besuchen, Tage ohne Besuch mit 0.
 // months/years: JJJJ-MM bzw. JJJJ aus der Monatsstatistik (der laufende Monat mit dem Stand der
 // letzten taeglichen Zusammenfassung).
@@ -223,9 +226,12 @@ function djs_stat_chart_rows(string $name, int $count): array {
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         $found = (array) $wpdb->get_results($wpdb->prepare("SELECT day k, COUNT(DISTINCT hash) visitors, COALESCE(SUM(views), 0) views FROM " . djs_stats_table("visits") . " WHERE day BETWEEN %s AND %s AND " . djs_stats_human_sql() . " GROUP BY day", $from, $to), ARRAY_A);
         $found = array_column($found, null, "k");
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $auto = (array) $wpdb->get_results($wpdb->prepare("SELECT day k, COALESCE(SUM(views), 0) views FROM " . djs_stats_table("visits") . " WHERE day BETWEEN %s AND %s AND " . djs_stats_auto_sql() . " GROUP BY day", $from, $to), ARRAY_A);
+        $auto = array_column($auto, "views", "k");
         for ($time = strtotime($from . " UTC"), $end = strtotime($to . " UTC"); $time <= $end; $time += DAY_IN_SECONDS) {
             $day = gmdate("Y-m-d", $time);
-            $rows[$day] = [(int) ($found[$day]["visitors"] ?? 0), (int) ($found[$day]["views"] ?? 0)];
+            $rows[$day] = [(int) ($found[$day]["visitors"] ?? 0), (int) ($found[$day]["views"] ?? 0), (int) ($auto[$day] ?? 0)];
         }
         return $rows;
     }
@@ -234,8 +240,14 @@ function djs_stat_chart_rows(string $name, int $count): array {
         // neueste zuerst: die letzten $count
         $totals = array_slice($totals, 0, $count, true);
     }
+    // automatisierte Besuche je Monat (dim "auto" der Monatsstatistik), fuer Jahre zusammengezaehlt
+    $auto = [];
+    foreach ((array) $wpdb->get_results("SELECT month, views FROM " . djs_stats_table("months") . " WHERE dim = 'auto'", ARRAY_A) as $row) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
+        $period = $name === "years" ? substr((string) $row["month"], 0, 4) : (string) $row["month"];
+        $auto[$period] = ($auto[$period] ?? 0) + (int) $row["views"];
+    }
     foreach (array_reverse($totals, true) as $period => $t) {
-        $rows[(string) $period] = [(int) $t["visitors"], (int) $t["views"]];
+        $rows[(string) $period] = [(int) $t["visitors"], (int) $t["views"], (int) ($auto[(string) $period] ?? 0)];
     }
     return $rows;
 }
@@ -250,7 +262,7 @@ function djs_stat_chart_period(string $period): string {
 
 // Angaben fuer [djs-chart] zu einem Wert: type, labels, values, series (JSON); null, wenn die
 // Seite ihn nicht zeigt, es ihn nicht gibt oder keine Daten da sind.
-function djs_stat_chart_data(string $value, int $top): ?array {
+function djs_stat_chart_data(string $value, int $top, bool $bots = true): ?array {
     if (!djs_stat_public()) {
         return null;
     }
@@ -261,11 +273,26 @@ function djs_stat_chart_data(string $value, int $top): ?array {
         if (!$rows || !array_filter(array_merge(...array_values($rows)))) {
             return null;
         }
-        return [
-            "type" => DJS_STAT_CHART_SERIES[$name][2],
+        $type = DJS_STAT_CHART_SERIES[$name][2];
+        $values = [array_column($rows, 0), array_column($rows, 1)];
+        $series = [__("Visitors", DJS_EXTENSIONS_PLUGIN), __("Page views", DJS_EXTENSIONS_PLUGIN)];
+        $data = [];
+        // Moegliche Bots: dritte Reihe, gestrichelt - ueber Balken als Linie (combo)
+        $auto = array_map(static fn(array $row): int => (int) ($row[2] ?? 0), array_values($rows));
+        if ($bots && array_filter($auto)) {
+            $values[] = $auto;
+            $series[] = __("Possible bots (page views)", DJS_EXTENSIONS_PLUGIN);
+            $data = ["dashed" => "3"];
+            if ($type === "bar") {
+                $type = "combo";
+                $data["lines"] = "3";
+            }
+        }
+        return $data + [
+            "type" => $type,
             "labels" => wp_json_encode(array_map("djs_stat_chart_period", array_map("strval", array_keys($rows)))),
-            "values" => wp_json_encode([array_column($rows, 0), array_column($rows, 1)]),
-            "series" => wp_json_encode([__("Visitors", DJS_EXTENSIONS_PLUGIN), __("Page views", DJS_EXTENSIONS_PLUGIN)]),
+            "values" => wp_json_encode($values),
+            "series" => wp_json_encode($series),
         ];
     }
     $parsed = djs_stat_parse($value);
@@ -297,6 +324,7 @@ function djs_stat_chart_shortcode($atts) {
     $atts = shortcode_atts([
         'value'  => 'months',
         'top'    => '5',
+        'bots'   => '1',
         'type'   => '',
         'title'  => '',
         'height' => '',
@@ -304,7 +332,7 @@ function djs_stat_chart_shortcode($atts) {
         'id'     => '',
     ], $atts);
 
-    $data = function_exists("djs_chart_shortcode") ? djs_stat_chart_data((string) $atts['value'], (int) $atts['top']) : null;
+    $data = function_exists("djs_chart_shortcode") ? djs_stat_chart_data((string) $atts['value'], (int) $atts['top'], !in_array(strtolower((string) $atts['bots']), ["0", "false", "no"], true)) : null;
     if ($data === null) {
         // Besucher sehen nichts; wer es aendern kann, sieht den Grund
         if (!current_user_can("manage_options")) {

@@ -1,5 +1,15 @@
 ### Versionhistory
 
+#### Version 1.26.0:
+    1. Possible bots as a dashed line: the course in the evaluation and the charts days, months
+       and years of [djs_stat_chart] show the page views of automated visits next to the counted
+       figures (which stay without them). Over bars the line runs on top (chart type combo);
+       [djs_stat_chart bots="0"] leaves it out. Needs DJS-Wallstreet-Pro AngularJS 1.15.0 for
+       the dashes
+    2. Monthly statistics: the automated visits of a month are kept in a row of their own (dim
+       "auto"), from the next summary of the current month on - earlier months have none
+    3. Evaluation: the table below the course lists the page views of possible bots per day
+
 #### Version 1.25.0:
     1. Visitor statistics: automated visits are no longer counted. Crawlers and test runs that
        execute JavaScript and do not identify themselves as bots reported their page views like

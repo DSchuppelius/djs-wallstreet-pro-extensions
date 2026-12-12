@@ -208,7 +208,8 @@ function djs_stats_totals(array $f): array {
     return $row;
 }
 
-// Verlauf: je Tag (bei einem einzelnen Tag je Stunde) ["label", "visitors", "visits", "views"]
+// Verlauf: je Tag (bei einem einzelnen Tag je Stunde) ["label", "visitors", "visits", "views", "auto"].
+// auto = Aufrufe der automatisierten Besuche (stats.php), die in den uebrigen Werten fehlen.
 function djs_stats_series(array $f): array {
     global $wpdb;
     $hourly = $f["days"] === 1;
@@ -218,9 +219,14 @@ function djs_stats_series(array $f): array {
     [$where, $args] = djs_stats_cond($f, true);
     $bucket = $hourly ? "HOUR(p.ts)" : "v.day";
     $views = $wpdb->get_results($wpdb->prepare("SELECT $bucket b, COUNT(*) views FROM " . djs_stats_from(true) . " WHERE $where GROUP BY b", $args), OBJECT_K);
+    $auto = [];
+    if (!isset($f["auto"])) {
+        [$where, $args] = djs_stats_cond(["auto" => "1"] + $f, true);
+        $auto = $wpdb->get_results($wpdb->prepare("SELECT $bucket b, COUNT(*) views FROM " . djs_stats_from(true) . " WHERE $where GROUP BY b", $args), OBJECT_K);
+    }
     $series = [];
-    $add = static function (string $key, string $label) use (&$series, $rows, $views): void {
-        $series[] = ["label" => $label, "visitors" => (int) ($rows[$key]->visitors ?? 0), "visits" => (int) ($rows[$key]->visits ?? 0), "views" => (int) ($views[$key]->views ?? 0)];
+    $add = static function (string $key, string $label) use (&$series, $rows, $views, $auto): void {
+        $series[] = ["label" => $label, "visitors" => (int) ($rows[$key]->visitors ?? 0), "visits" => (int) ($rows[$key]->visits ?? 0), "views" => (int) ($views[$key]->views ?? 0), "auto" => (int) ($auto[$key]->views ?? 0)];
     };
     if ($hourly) {
         for ($hour = 0; $hour < 24; $hour++) {
@@ -707,19 +713,26 @@ function djs_stats_admin_page(): void {
         $values[] = array_column($series, "jetpack");
         $legend[] = __("Page views (Jetpack)", DJS_EXTENSIONS_PLUGIN);
     }
+    // Was automatisierte Besuche aufgerufen haben: gestrichelt daneben, in den Werten oben fehlt es
+    $bots = (bool) array_filter(array_column($series, "auto"));
+    if ($bots) {
+        $values[] = array_column($series, "auto");
+        $legend[] = __("Possible bots (page views)", DJS_EXTENSIONS_PLUGIN);
+    }
     $chart = djs_stats_chart([
         "type" => "line",
         "labels" => wp_json_encode(array_column($series, "label")),
         "values" => wp_json_encode($values),
         "series" => wp_json_encode($legend),
+        "dashed" => $bots ? (string) count($legend) : "",
         "title" => $f["days"] === 1 ? __("Course of the day", DJS_EXTENSIONS_PLUGIN) : __("Course", DJS_EXTENSIONS_PLUGIN),
         "min" => "0",
         "height" => "20rem",
     ]);
     echo '<div class="djs-stats__chart djs-stats__chart--main">' . $chart . ($jetpack ? djs_stats_jetpack_note() : ""); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-    echo '<details class="djs-stats__data"' . ($chart === "" ? " open" : "") . "><summary>" . esc_html__("Figures as a table", DJS_EXTENSIONS_PLUGIN) . '</summary><table class="djs-stats__table"><thead><tr><th>' . esc_html($f["days"] === 1 ? __("Time", DJS_EXTENSIONS_PLUGIN) : __("Day", DJS_EXTENSIONS_PLUGIN)) . '</th><th class="num">' . esc_html__("Visitors", DJS_EXTENSIONS_PLUGIN) . '</th><th class="num">' . esc_html__("Visits", DJS_EXTENSIONS_PLUGIN) . '</th><th class="num">' . esc_html__("Page views", DJS_EXTENSIONS_PLUGIN) . "</th>" . ($jetpack ? '<th class="num">' . esc_html__("Page views (Jetpack)", DJS_EXTENSIONS_PLUGIN) . "</th>" : "") . "</tr></thead><tbody>";
+    echo '<details class="djs-stats__data"' . ($chart === "" ? " open" : "") . "><summary>" . esc_html__("Figures as a table", DJS_EXTENSIONS_PLUGIN) . '</summary><table class="djs-stats__table"><thead><tr><th>' . esc_html($f["days"] === 1 ? __("Time", DJS_EXTENSIONS_PLUGIN) : __("Day", DJS_EXTENSIONS_PLUGIN)) . '</th><th class="num">' . esc_html__("Visitors", DJS_EXTENSIONS_PLUGIN) . '</th><th class="num">' . esc_html__("Visits", DJS_EXTENSIONS_PLUGIN) . '</th><th class="num">' . esc_html__("Page views", DJS_EXTENSIONS_PLUGIN) . "</th>" . ($jetpack ? '<th class="num">' . esc_html__("Page views (Jetpack)", DJS_EXTENSIONS_PLUGIN) . "</th>" : "") . ($bots ? '<th class="num">' . esc_html__("Possible bots (page views)", DJS_EXTENSIONS_PLUGIN) . "</th>" : "") . "</tr></thead><tbody>";
     foreach ($series as $row) {
-        echo "<tr><td>" . esc_html($row["label"]) . '</td><td class="num">' . esc_html(number_format_i18n($row["visitors"])) . '</td><td class="num">' . esc_html(number_format_i18n($row["visits"])) . '</td><td class="num">' . esc_html(number_format_i18n($row["views"])) . "</td>" . ($jetpack ? '<td class="num">' . esc_html(number_format_i18n($row["jetpack"])) . "</td>" : "") . "</tr>";
+        echo "<tr><td>" . esc_html($row["label"]) . '</td><td class="num">' . esc_html(number_format_i18n($row["visitors"])) . '</td><td class="num">' . esc_html(number_format_i18n($row["visits"])) . '</td><td class="num">' . esc_html(number_format_i18n($row["views"])) . "</td>" . ($jetpack ? '<td class="num">' . esc_html(number_format_i18n($row["jetpack"])) . "</td>" : "") . ($bots ? '<td class="num">' . esc_html(number_format_i18n($row["auto"])) . "</td>" : "") . "</tr>";
     }
     echo "</tbody></table></details></div>";
 
