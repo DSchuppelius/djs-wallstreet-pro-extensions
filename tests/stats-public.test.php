@@ -42,6 +42,7 @@ function esc_html__($text, $domain = "default") { return esc_html($text); }
 function esc_attr__($text, $domain = "default") { return esc_attr($text); }
 function is_multisite() { return false; }
 function is_admin() { return false; }
+function get_user_locale($user = 0) { return "de_DE"; }
 function absint($value) { return abs((int) $value); }
 
 foreach (["compat-utf8.php", "compat.php", "plugin.php", "utf8.php"] as $file) {
@@ -99,6 +100,11 @@ class Djs_Test_Db {
     }
     public function get_results($query, $output = OBJECT) {
         $this->queries[] = $query;
+        // Verteilung: Geraete, sonst Namen ohne eigene Beschriftung; ein Eintrag aus fremder Hand
+        if (str_contains($query, "GROUP BY k")) {
+            return str_contains($query, "device") ? [["k" => "desktop", "visits" => "62"], ["k" => "mobile", "visits" => "35"], ["k" => "tablet", "visits" => "3"]]
+                : [["k" => "Firefox", "visits" => "2"], ["k" => "<b>x</b>", "visits" => "1"], ["k" => "Safari", "visits" => "1"], ["k" => "Edge", "visits" => "0"]];
+        }
         // Monatsstatistik: ein eigener Monat (der laufende, aelterer Stand) und zwei von Jetpack
         $month = gmdate("Y-m");
         return [
@@ -116,8 +122,10 @@ $wpdb = new Djs_Test_Db();
 
 $plugin = dirname(__DIR__) . "/";
 require $plugin . "includes/shortcodes_div.php";
+require $plugin . "functions/basic/stats-geo.php";
 require $plugin . "functions/basic/stats.php";
 require $plugin . "functions/basic/stats-months.php";
+require $plugin . "functions/basic/stats-admin.php";
 require $plugin . "functions/basic/stats-public.php";
 
 $failed = 0;
@@ -159,7 +167,8 @@ foreach (["", "hits", "views_0", "views_366", "views_week", "posts_30", "online_
 }
 foreach (array_keys(DJS_STAT_METRICS) as $metric) {
     $parsed = djs_stat_parse($metric);
-    check("Beschriftung und Einheit fuer $metric", $parsed !== null && djs_stat_label(...$parsed) !== "" && str_contains(djs_stat_amount($metric, 1500), "1.500"));
+    check("Beschriftung fuer $metric", $parsed !== null && djs_stat_label(...$parsed) !== "");
+    check("Einheit oder Verteilung fuer $metric", isset(DJS_STAT_SHARES[$metric]) ? isset(DJS_STATS_MONTH_DIMS[DJS_STAT_SHARES[$metric]]) : str_contains(djs_stat_amount($metric, 1500), "1.500"));
 }
 check("Zeitraum: 7 Tage enden heute", djs_stat_days("7") === [gmdate("Y-m-d", time() - 6 * 86400), gmdate("Y-m-d")]);
 check("Zeitraum: heute", djs_stat_days("today") === [gmdate("Y-m-d"), gmdate("Y-m-d")]);
@@ -171,7 +180,7 @@ check("Zeitraum: heute", djs_stat_days("today") === [gmdate("Y-m-d"), gmdate("Y-
 // Kurzcodes darf jeder Autor setzen - die Zahlen der Besucher gibt es erst mit dem Schalter
 fresh(false);
 check("Vorgabe: nicht oeffentlich", djs_stats_settings()["public"] === false);
-$out = render_post('[djs_stat value="visitors_today, views_30, views_total, countries, online"]');
+$out = render_post('[djs_stat value="visitors_today, views_30, views_total, countries, online, devices, origins_total"]');
 check("Aus: keine Ausgabe", $out === "", $out);
 check("Aus: keine Abfrage", $wpdb->queries === [], implode(" | ", $wpdb->queries));
 check("Aus: nichts gemerkt", $GLOBALS["djs_test_transients"] === []);
@@ -217,6 +226,34 @@ $out = render_post('[djs_stat value="hits, views_9999"]');
 check("Nur unbekannte Angaben: keine Ausgabe", $out === "" && $wpdb->queries === [], $out);
 $out = render_post('[djs_stat value="hits, posts"]');
 check("Unbekannte Angabe faellt weg", $out === '<div class="widget blog-stats"><ul><li>Published: 1.234 posts</li></ul></div>', $out);
+
+/* -------------------------------------------------------------------------
+ *  Verteilungen
+ * ---------------------------------------------------------------------- */
+
+fresh(true);
+$out = render_post('[djs_stat value="devices"]');
+check("Geraete: Anteile mit Beschriftung", $out === '<div class="widget blog-stats"><ul><li>Devices: 62 % Desktop, 35 % Phone, 3 % Tablet</li></ul></div>', $out);
+check("Geraete: 30 Tage aus den Besuchen, ohne leere Angabe", str_contains($wpdb->queries[0], "wp_djs_stats_visits") && str_contains($wpdb->queries[0], "device <> ''") && str_contains($wpdb->queries[0], "BETWEEN '" . gmdate("Y-m-d", time() - 29 * 86400) . "'"), $wpdb->queries[0]);
+render_post('[djs_stat value="devices" top="1"]');
+check("Geraete: zweiter Aufruf aus dem Zwischenspeicher", count($wpdb->queries) === 1);
+$out = render_post('[djs_stat value="devices_30" top="1"]Meist: [/djs_stat]');
+check("top=1 mit eigenem Text", $out === '<div class="widget blog-stats"><ul><li>Meist: 62 % Desktop</li></ul></div>', $out);
+$out = render_post('[djs_stat value="devices" top="999"]');
+check("top hoechstens " . DJS_STAT_SHARE_TOP, substr_count($out, "%") === 3, $out);
+$out = render_post('[djs_stat value="devices" top="-4"]');
+check("top mindestens 1", substr_count($out, "%") === 1, $out);
+
+fresh(true);
+$out = render_post('[djs_stat value="browsers_total" top="2"]');
+check("Alles: aus der Monatsstatistik", str_contains($wpdb->queries[0], "wp_djs_stats_months") && str_contains($wpdb->queries[0], "dim = 'browser'"), $wpdb->queries[0]);
+check("Anteil am Ganzen, nicht an den gezeigten", str_contains($out, "Browsers: 50 % Firefox, 25 % "), $out);
+check("Eintrag aus der Datenbank bleibt Text", !str_contains($out, "<b>") && str_contains($out, "&lt;b&gt;x&lt;/b&gt;"), $out);
+foreach (array_keys(DJS_STAT_SHARES) as $metric) {
+    fresh(true);
+    $out = render_post('[djs_stat value="' . $metric . '_7"]');
+    check("Verteilung $metric", str_contains($out, " % ") && count($wpdb->queries) === 1, $out);
+}
 
 add_filter("djs_stat_cache_seconds", static fn() => 0);
 fresh(true);
