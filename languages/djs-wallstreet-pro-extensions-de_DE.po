@@ -1295,3 +1295,88 @@ msgstr "Externe Skripte und Inhalte"
 #: functions/basic/jscript.php
 msgid "External scripts are switched off on this page. Click to decide."
 msgstr "Externe Skripte sind auf dieser Seite ausgeschaltet. Zum Entscheiden klicken."
+
+#: functions/basic/stats-public.php
+#, php-format
+msgid "%s visitor"
+msgid_plural "%s visitors"
+msgstr[0] "%s Besucher"
+msgstr[1] "%s Besucher"
+
+#: functions/basic/stats-public.php
+#, php-format
+msgid "%s visit"
+msgid_plural "%s visits"
+msgstr[0] "%s Besuch"
+msgstr[1] "%s Besuche"
+
+#: functions/basic/stats-public.php
+#, php-format
+msgid "%s page view"
+msgid_plural "%s page views"
+msgstr[0] "%s Seitenaufruf"
+msgstr[1] "%s Seitenaufrufe"
+
+#: functions/basic/stats-public.php
+#, php-format
+msgid "%s country of origin"
+msgid_plural "%s countries of origin"
+msgstr[0] "%s Herkunftsland"
+msgstr[1] "%s Herkunftsländer"
+
+#: functions/basic/stats-public.php
+#, php-format
+msgid "%s post"
+msgid_plural "%s posts"
+msgstr[0] "%s Beitrag"
+msgstr[1] "%s Beiträge"
+
+#: functions/basic/stats-public.php
+#, php-format
+msgid "%s comment"
+msgid_plural "%s comments"
+msgstr[0] "%s Kommentar"
+msgstr[1] "%s Kommentare"
+
+#: functions/basic/stats-public.php
+msgid "Online now"
+msgstr "Gerade online"
+
+#: functions/basic/stats-public.php
+msgid "Published"
+msgstr "Veröffentlicht"
+
+#: functions/basic/stats-public.php
+msgid "Discussed"
+msgstr "Diskutiert"
+
+#: functions/basic/stats-public.php
+#, php-format
+msgid "Last %d days"
+msgstr "Letzte %d Tage"
+
+#: functions/basic/stats-public.php
+msgid "In total"
+msgstr "Insgesamt"
+
+#: functions/basic/stats-public.php
+msgid "[djs_stat]: nothing to show - unknown value, or the figures of the visitor statistics are not public (Settings > Visitor statistics)."
+msgstr "[djs_stat]: nichts anzuzeigen - unbekannter Wert, oder die Zahlen der Besucherstatistik sind nicht öffentlich (Einstellungen > Besucherstatistik)."
+
+#: functions/basic/stats-admin.php
+msgid "Show figures publicly with the shortcode [djs_stat]"
+msgstr "Zahlen mit dem Kurzcode [djs_stat] öffentlich zeigen"
+
+#: functions/basic/stats-admin.php
+msgid "Visitors, visits, page views and countries of origin as numbers on the site, e.g. [djs_stat value=\"visitors_today, views_30, views_total\"]. Without this, everyone who may write posts could show figures that are otherwise reserved for the evaluation."
+msgstr "Besucher, Besuche, Seitenaufrufe und Herkunftsländer als Zahlen auf der Seite, z. B. [djs_stat value=\"visitors_today, views_30, views_total\"]. Ohne diesen Haken könnte jeder, der Beiträge schreiben darf, Zahlen zeigen, die sonst der Auswertung vorbehalten sind."
+
+#: functions/basic/stats-public.php
+msgid "Sources"
+msgstr "Quellen"
+
+#. translators: 1: Anteil in Prozent, 2: Eintrag, z. B. "62 % Desktop"
+#: functions/basic/stats-public.php
+#, php-format
+msgid "%1$s %% %2$s"
+msgstr "%1$s %% %2$s"

@@ -6,7 +6,7 @@
 ## Developing
 
 -   **Contributors:** DSchuppelius
--   **Version:** 1.22.6
+-   **Version:** 1.23.0
 -   **Requires at least:** 5.3
 -   **Tested up to:** 6.0
 -   **Requires PHP:** 5.6
@@ -18,6 +18,30 @@
 
 A Plugin to extend the theme DJS-Wallstreet-Pro
 
+## Figures for the site: [djs_stat]
+
+Shows figures of the site as a list, e.g. in the sidebar block "Blog Statistik" next to
+`[jp_bf_count]` and `[ak_spam_count]`:
+
+    [djs_stat value="visitors_today, views_30, views_total, countries_30, posts, comments"]
+    [djs_stat value="devices_30, browsers_30, origins_total" top="3"]
+    [djs_stat value="online"]Right now: [/djs_stat]
+
+| Value | Meaning |
+| --- | --- |
+| `visitors`, `visits`, `views`, `countries` | visitor statistics, with a period: `_today`, `_yesterday`, `_2` to `_365` (days up to today) or `_total` (everything in the monthly statistics; page views and visitors include the months taken over from Jetpack). Without a period: 30 days |
+| `devices`, `browsers`, `systems`, `sources`, `languages`, `origins` | distribution of the visits by device, browser, operating system, source (search engines, social networks ...), language and country: one line with the most frequent entries and their share ("Devices: 62 % Desktop, 35 % Phone, 3 % Tablet"). Period as above, number of entries with `top="3"` (1 to 10) |
+| `online` | visits with a page view in the last five minutes |
+| `posts`, `comments` | published posts and approved comments |
+
+Several values give one line each with its own label ("Today: 12 visitors"); a single value takes
+the text between the tags as label. `class`, `style` and `id` as with `[div]`.
+
+The figures of the visitor statistics only appear once the site allows it under Settings >
+Visitor statistics ("Show figures publicly") - shortcodes can be set by everyone who writes posts,
+the evaluation is reserved for those who may open it. Results are kept for five minutes (`online`:
+one minute, filter `djs_stat_cache_seconds`).
+
 ## Tests
 
 PHP tests run on the command line without a database. They load only the plain helper files of
@@ -25,6 +49,7 @@ the WordPress installation the plugin lives in (or of the directory given as fir
 
     php tests/shortcodes.test.php [wordpress-directory]
     php tests/stats.test.php [wordpress-directory]
+    php tests/stats-public.test.php [wordpress-directory]
 
 `tests/customizer-defaults.test.php` runs without WordPress: settings in `wallstreet_pro_options`
 are registered with `option_setting()` (`functions/customizer/customizer-extensions.php`), their

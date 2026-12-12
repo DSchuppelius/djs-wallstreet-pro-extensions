@@ -1,0 +1,288 @@
+<?php
+/*
+ * Created on   : Sat Dec 12 2026
+ * Author       : Daniel Jörg Schuppelius
+ * Author Uri   : https://schuppelius.org
+ * Filename     : stats-public.php
+ * License      : GNU General Public License v3 or later
+ * License Uri  : http://www.gnu.org/licenses/gpl.html
+ */
+
+defined('ABSPATH') or die('Hm, Are you ok?');
+
+// Zahlen der Seite zum Vorzeigen: Kurzcode [djs_stat] - z. B. im Block "Blog Statistik" der
+// Seitenleiste neben [jp_bf_count] und [ak_spam_count].
+//
+//   [djs_stat value="visitors_today, views_30, views_total, countries_30, posts, comments"]
+//       eine Liste, je Wert eine Zeile mit eigener Beschriftung ("Heute: 12 Besucher")
+//   [djs_stat value="online"]Gerade da: [/djs_stat]
+//       ein einzelner Wert mit eigenem Text davor, wie bei [jp_bf_count]
+//
+// Werte (DJS_STAT_METRICS): visitors, visits, views und countries aus der Besucherstatistik
+// (stats.php), jeweils mit Zeitraum - _today, _yesterday, _2 bis _365 (Tage bis heute) oder _total
+// (alles, was die Monatsstatistik kennt, fuer Aufrufe und Besucher samt der aus Jetpack
+// uebernommenen Monate). Ohne Zeitraum gelten 30 Tage. online = Besuche mit einem Aufruf in den
+// letzten fuenf Minuten. posts und comments zaehlt WordPress selbst.
+// Verteilungen (DJS_STAT_SHARES): devices, browsers, systems, sources, languages und origins
+// (Laender) - eine Zeile mit den haeufigsten Eintraegen und ihrem Anteil an den Besuchen
+// ("Geraete: 62 % Desktop, 35 % Handy, 3 % Tablet"), Zeitraum wie oben, Anzahl mit top="3".
+//
+// Kurzcodes darf jeder setzen, der Beitraege schreibt - auch in der Vorschau eines Entwurfs. Die
+// Zahlen der Besucherstatistik sieht sonst nur, wer die Auswertung oeffnen darf (djs_stats_capability).
+// Der Kurzcode zeigt sie deshalb erst, wenn die Seite es unter Einstellungen > Besucherstatistik
+// erlaubt ("public"). Beitraege und Kommentare sind ohnehin oeffentlich.
+//
+// Die Abfragen laufen hoechstens alle fuenf Minuten (online: jede Minute), dazwischen gilt der
+// gemerkte Wert (Filter djs_stat_cache_seconds).
+
+// Wert => [Quelle, Zeitraum ohne Angabe ("" = kennt keinen Zeitraum)]
+const DJS_STAT_METRICS = [
+    "visitors" => ["stats", "30"], "visits" => ["stats", "30"], "views" => ["stats", "30"], "countries" => ["stats", "30"],
+    "online" => ["stats", ""], "posts" => ["content", ""], "comments" => ["content", ""],
+    "devices" => ["share", "30"], "browsers" => ["share", "30"], "systems" => ["share", "30"],
+    "sources" => ["share", "30"], "languages" => ["share", "30"], "origins" => ["share", "30"],
+];
+// Verteilung => Auswertung der Besucherstatistik (Schluessel von DJS_STATS_MONTH_DIMS)
+const DJS_STAT_SHARES = ["devices" => "device", "browsers" => "browser", "systems" => "os", "sources" => "channel", "languages" => "lang", "origins" => "country"];
+// So viele Eintraege einer Verteilung werden gelesen - ihre Summe ist das Ganze der Anteile
+const DJS_STAT_SHARE_ROWS = 250;
+const DJS_STAT_SHARE_TOP = 10;
+// Sekunden ohne Aufruf, nach denen ein Besuch nicht mehr als "online" gilt
+const DJS_STAT_ONLINE = 300;
+const DJS_STAT_MAX_DAYS = 365;
+
+// Zerlegt eine Angabe wie "views_30" in [Wert, Zeitraum]; null, wenn es sie nicht gibt.
+function djs_stat_parse(string $key): ?array {
+    $key = strtolower(trim($key));
+    if (!preg_match('/^([a-z]+)(?:_([a-z]+|\d{1,3}))?$/', $key, $m) || !isset(DJS_STAT_METRICS[$m[1]])) {
+        return null;
+    }
+    $default = DJS_STAT_METRICS[$m[1]][1];
+    $period = $m[2] ?? $default;
+    if ($default === "") {
+        // ohne Zeitraum: eine Angabe dahinter ist ein Schreibfehler
+        return isset($m[2]) ? null : [$m[1], ""];
+    }
+    if (ctype_digit($period)) {
+        $days = (int) $period;
+        // _1 ist _today
+        return $days >= 2 && $days <= DJS_STAT_MAX_DAYS ? [$m[1], (string) $days] : ($days === 1 ? [$m[1], "today"] : null);
+    }
+    return in_array($period, ["today", "yesterday", "total"], true) ? [$m[1], $period] : null;
+}
+
+// Zeigt diese Seite die Zahlen ihrer Besucherstatistik oeffentlich?
+function djs_stat_public(): bool {
+    return get_option(DJS_STATS_DB_OPTION) === DJS_STATS_DB && (bool) apply_filters("djs_stat_public", djs_stats_settings()["public"]);
+}
+
+// Erster und letzter Tag eines Zeitraums in der Zeitzone der Seite
+function djs_stat_days(string $period): array {
+    $today = wp_date("Y-m-d");
+    if ($period === "yesterday") {
+        $day = wp_date("Y-m-d", time() - DAY_IN_SECONDS);
+        return [$day, $day];
+    }
+    $days = $period === "today" ? 1 : (int) $period;
+    return [gmdate("Y-m-d", strtotime($today . " UTC") - ($days - 1) * DAY_IN_SECONDS), $today];
+}
+
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
+
+// visits, visitors, views und countries der einzelnen Besuche zwischen zwei Tagen
+function djs_stat_range(string $from, string $to): array {
+    global $wpdb;
+    $row = $wpdb->get_row($wpdb->prepare("SELECT COUNT(*) visits, COUNT(DISTINCT hash) visitors, COALESCE(SUM(views), 0) views, COUNT(DISTINCT NULLIF(country, '')) countries FROM " . djs_stats_table("visits") . " WHERE day BETWEEN %s AND %s", $from, $to), ARRAY_A);
+    return array_map("intval", is_array($row) ? $row : []) + ["visits" => 0, "visitors" => 0, "views" => 0, "countries" => 0];
+}
+
+// Alles bisher: die Monatsstatistik (samt der aus Jetpack uebernommenen Monate). Der laufende
+// Monat wird nur taeglich zusammengefasst - fuer ihn gelten die einzelnen Besuche, wo sie mehr
+// ergeben.
+function djs_stat_total(): array {
+    global $wpdb;
+    $month = wp_date("Y-m");
+    $live = djs_stat_range($month . "-01", wp_date("Y-m-d"));
+    $sum = ["visits" => 0, "visitors" => 0, "views" => 0];
+    foreach (djs_stats_month_totals(false) + [$month => []] as $period => $totals) {
+        foreach ($sum as $key => $value) {
+            $stored = (int) ($totals[$key] ?? 0);
+            $sum[$key] = $value + ((string) $period === $month ? max($stored, $live[$key]) : $stored);
+        }
+    }
+    // Laender: eigene (dim country) und die von Jetpack (jp-country), jedes einmal
+    $months = djs_stats_table("months");
+    $visits = djs_stats_table("visits");
+    $sum["countries"] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM (SELECT UPPER(k) c FROM $months WHERE dim IN ('country', 'jp-country') AND k <> '' UNION SELECT UPPER(country) FROM $visits WHERE day >= %s AND country <> '') t", $month . "-01"));
+    return $sum;
+}
+
+function djs_stat_online(): int {
+    global $wpdb;
+    // der Tag grenzt ein (Index), last_seen entscheidet
+    return (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM " . djs_stats_table("visits") . " WHERE day >= %s AND last_seen >= %d", wp_date("Y-m-d", time() - DAY_IN_SECONDS), time() - DJS_STAT_ONLINE));
+}
+
+// Besuche je Eintrag einer Auswertung, haeufigste zuerst: [Eintrag => Besuche]. Ohne Angabe
+// (z. B. Land nicht bestimmt) zaehlt ein Besuch nicht mit. "total" liest die Monatsstatistik -
+// der laufende Monat steht dort mit dem Stand der letzten taeglichen Zusammenfassung.
+function djs_stat_share_rows(string $dim, string $period): array {
+    global $wpdb;
+    if ($period === "total") {
+        $rows = $wpdb->get_results($wpdb->prepare("SELECT k, SUM(visits) visits FROM " . djs_stats_table("months") . " WHERE dim = %s AND k <> '' GROUP BY k ORDER BY visits DESC, k LIMIT %d", $dim, DJS_STAT_SHARE_ROWS), ARRAY_A);
+    } else {
+        $column = DJS_STATS_MONTH_DIMS[$dim][0];
+        [$from, $to] = djs_stat_days($period);
+        $rows = $wpdb->get_results($wpdb->prepare("SELECT $column k, COUNT(*) visits FROM " . djs_stats_table("visits") . " WHERE day BETWEEN %s AND %s AND $column <> '' GROUP BY k ORDER BY visits DESC, k LIMIT %d", $from, $to, DJS_STAT_SHARE_ROWS), ARRAY_A);
+    }
+    $shares = [];
+    foreach ((array) $rows as $row) {
+        $shares[(string) $row["k"]] = (int) $row["visits"];
+    }
+    return $shares;
+}
+
+// phpcs:enable
+
+// Gemerkter Wert eines Abschnitts oder das Ergebnis von $query (dann fuer die naechsten Minuten gemerkt)
+function djs_stat_cached(string $slot, callable $query): array {
+    $cache = "djs_stat_" . $slot;
+    $row = get_transient($cache);
+    if (!is_array($row)) {
+        $row = $query();
+        $seconds = (int) apply_filters("djs_stat_cache_seconds", $slot === "online" ? MINUTE_IN_SECONDS : 5 * MINUTE_IN_SECONDS, $slot);
+        if ($seconds > 0) {
+            set_transient($cache, $row, $seconds);
+        }
+    }
+    return $row;
+}
+
+// Die haeufigsten Eintraege einer Verteilung mit ihrem Anteil: "62 % Desktop, 35 % Handy";
+// null, wenn die Seite sie nicht zeigt oder es keine Besuche gibt.
+function djs_stat_shares(string $metric, string $period, int $top): ?string {
+    if (!djs_stat_public()) {
+        return null;
+    }
+    $dim = DJS_STAT_SHARES[$metric];
+    $rows = djs_stat_cached($dim . "_" . $period, static fn(): array => djs_stat_share_rows($dim, $period));
+    $whole = array_sum($rows);
+    if ($whole < 1) {
+        return null;
+    }
+    $parts = [];
+    foreach (array_slice($rows, 0, max(1, min(DJS_STAT_SHARE_TOP, $top)), true) as $value => $visits) {
+        /* translators: 1: Anteil in Prozent, 2: Eintrag, z. B. "62 % Desktop" */
+        $parts[] = sprintf(__('%1$s %% %2$s', DJS_EXTENSIONS_PLUGIN), number_format_i18n(round(100 * $visits / $whole)), djs_stats_label($dim, (string) $value));
+    }
+    return implode(", ", $parts);
+}
+
+// Die Zahl zu einem Wert und Zeitraum (aus djs_stat_parse); null, wenn die Seite sie nicht zeigt.
+function djs_stat_number(string $metric, string $period): ?int {
+    if (DJS_STAT_METRICS[$metric][0] === "content") {
+        return $metric === "posts" ? (int) (wp_count_posts("post")->publish ?? 0) : (int) (wp_count_comments()->approved ?? 0);
+    }
+    if (!djs_stat_public()) {
+        return null;
+    }
+    // gemerkt wird je Zeitraum eine Zeile fuer alle Werte
+    $slot = $metric === "online" ? "online" : $period;
+    $row = djs_stat_cached($slot, static function () use ($slot, $period): array {
+        if ($slot === "online") {
+            return ["online" => djs_stat_online()];
+        }
+        return $slot === "total" ? djs_stat_total() : djs_stat_range(...djs_stat_days($period));
+    });
+    return (int) ($row[$metric] ?? 0);
+}
+
+// Die Zahl mit ihrer Einheit: "1.234 Besucher"
+function djs_stat_amount(string $metric, int $n): string {
+    $units = [
+        /* translators: %s: Anzahl */
+        "visitors" => _n("%s visitor", "%s visitors", $n, DJS_EXTENSIONS_PLUGIN),
+        /* translators: %s: Anzahl */
+        "online" => _n("%s visitor", "%s visitors", $n, DJS_EXTENSIONS_PLUGIN),
+        /* translators: %s: Anzahl */
+        "visits" => _n("%s visit", "%s visits", $n, DJS_EXTENSIONS_PLUGIN),
+        /* translators: %s: Anzahl */
+        "views" => _n("%s page view", "%s page views", $n, DJS_EXTENSIONS_PLUGIN),
+        /* translators: %s: Anzahl */
+        "countries" => _n("%s country of origin", "%s countries of origin", $n, DJS_EXTENSIONS_PLUGIN),
+        /* translators: %s: Anzahl */
+        "posts" => _n("%s post", "%s posts", $n, DJS_EXTENSIONS_PLUGIN),
+        /* translators: %s: Anzahl */
+        "comments" => _n("%s comment", "%s comments", $n, DJS_EXTENSIONS_PLUGIN),
+    ];
+    return sprintf($units[$metric], number_format_i18n($n));
+}
+
+// Beschriftung vor der Zahl, wenn der Kurzcode keine eigene mitbringt: "Heute", "Letzte 30 Tage"
+function djs_stat_label(string $metric, string $period): string {
+    if (isset(DJS_STAT_SHARES[$metric])) {
+        return [
+            "devices" => __("Devices", DJS_EXTENSIONS_PLUGIN), "browsers" => __("Browsers", DJS_EXTENSIONS_PLUGIN),
+            "systems" => __("Operating systems", DJS_EXTENSIONS_PLUGIN), "sources" => __("Sources", DJS_EXTENSIONS_PLUGIN),
+            "languages" => __("Languages", DJS_EXTENSIONS_PLUGIN), "origins" => __("Countries", DJS_EXTENSIONS_PLUGIN),
+        ][$metric];
+    }
+    if ($period === "") {
+        return [
+            "online" => __("Online now", DJS_EXTENSIONS_PLUGIN),
+            "posts" => __("Published", DJS_EXTENSIONS_PLUGIN),
+            "comments" => __("Discussed", DJS_EXTENSIONS_PLUGIN),
+        ][$metric];
+    }
+    if (ctype_digit($period)) {
+        /* translators: %d: Anzahl Tage */
+        return sprintf(__("Last %d days", DJS_EXTENSIONS_PLUGIN), (int) $period);
+    }
+    return [
+        "today" => __("Today", DJS_EXTENSIONS_PLUGIN),
+        "yesterday" => __("Yesterday", DJS_EXTENSIONS_PLUGIN),
+        "total" => __("In total", DJS_EXTENSIONS_PLUGIN),
+    ][$period];
+}
+
+// The [djs_stat value="..." class="class"] shortcode
+function djs_stat_shortcode($atts, $content = null) {
+    $atts = shortcode_atts([
+        'value' => 'visitors_today',
+        'top'   => '3',
+        'class' => 'widget blog-stats',
+        'style' => '',
+        'id'    => '',
+    ], $atts);
+
+    $keys = array_filter(array_map("trim", explode(",", (string) $atts['value'])), "strlen");
+    $single = count($keys) === 1 && !empty($content);
+    $items = "";
+    foreach ($keys as $key) {
+        $parsed = djs_stat_parse($key);
+        if (!$parsed) {
+            continue;
+        }
+        if (isset(DJS_STAT_SHARES[$parsed[0]])) {
+            $text = djs_stat_shares($parsed[0], $parsed[1], (int) $atts['top']);
+        } else {
+            $n = djs_stat_number($parsed[0], $parsed[1]);
+            $text = $n === null ? null : djs_stat_amount($parsed[0], $n);
+        }
+        if ($text === null) {
+            continue;
+        }
+        // eigener Text davor wie bei [jp_bf_count], sonst die Beschriftung des Werts
+        $items .= "<li>" . ($single ? $content : esc_html(djs_stat_label($parsed[0], $parsed[1])) . ": ") . esc_html($text) . "</li>";
+    }
+    if ($items === "") {
+        // Besucher sehen nichts; wer es aendern kann, sieht den Grund
+        if (!current_user_can("manage_options")) {
+            return "";
+        }
+        $items = "<li>" . esc_html__("[djs_stat]: nothing to show - unknown value, or the figures of the visitor statistics are not public (Settings > Visitor statistics).", DJS_EXTENSIONS_PLUGIN) . "</li>";
+    }
+    // Angaben wie bei [div] aufbereitet (shortcodes_div.php)
+    return '<div' . djs_shortcode_box_attributes($atts['class'], $atts['style'], $atts['id']) . '><ul>' . $items . "</ul></div>";
+}
+add_shortcode('djs_stat', 'djs_stat_shortcode');

@@ -58,6 +58,8 @@ function djs_stats_settings(?int $blog_id = null): array {
         "geo" => !isset($stored["geo"]) || !empty($stored["geo"]),
         // Besucher, deren Browser "nicht verfolgen" (Do Not Track / Global Privacy Control) sendet, nicht erfassen
         "dnt" => !isset($stored["dnt"]) || !empty($stored["dnt"]),
+        // Zahlen mit dem Kurzcode [djs_stat] oeffentlich zeigen (stats-public.php)
+        "public" => !empty($stored["public"]),
     ];
 }
 

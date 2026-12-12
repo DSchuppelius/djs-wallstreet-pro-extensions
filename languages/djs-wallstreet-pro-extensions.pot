@@ -1163,3 +1163,88 @@ msgstr ""
 #: functions/basic/jscript.php
 msgid "External scripts are switched off on this page. Click to decide."
 msgstr ""
+
+#: functions/basic/stats-public.php
+#, php-format
+msgid "%s visitor"
+msgid_plural "%s visitors"
+msgstr[0] ""
+msgstr[1] ""
+
+#: functions/basic/stats-public.php
+#, php-format
+msgid "%s visit"
+msgid_plural "%s visits"
+msgstr[0] ""
+msgstr[1] ""
+
+#: functions/basic/stats-public.php
+#, php-format
+msgid "%s page view"
+msgid_plural "%s page views"
+msgstr[0] ""
+msgstr[1] ""
+
+#: functions/basic/stats-public.php
+#, php-format
+msgid "%s country of origin"
+msgid_plural "%s countries of origin"
+msgstr[0] ""
+msgstr[1] ""
+
+#: functions/basic/stats-public.php
+#, php-format
+msgid "%s post"
+msgid_plural "%s posts"
+msgstr[0] ""
+msgstr[1] ""
+
+#: functions/basic/stats-public.php
+#, php-format
+msgid "%s comment"
+msgid_plural "%s comments"
+msgstr[0] ""
+msgstr[1] ""
+
+#: functions/basic/stats-public.php
+msgid "Online now"
+msgstr ""
+
+#: functions/basic/stats-public.php
+msgid "Published"
+msgstr ""
+
+#: functions/basic/stats-public.php
+msgid "Discussed"
+msgstr ""
+
+#: functions/basic/stats-public.php
+#, php-format
+msgid "Last %d days"
+msgstr ""
+
+#: functions/basic/stats-public.php
+msgid "In total"
+msgstr ""
+
+#: functions/basic/stats-public.php
+msgid "[djs_stat]: nothing to show - unknown value, or the figures of the visitor statistics are not public (Settings > Visitor statistics)."
+msgstr ""
+
+#: functions/basic/stats-admin.php
+msgid "Show figures publicly with the shortcode [djs_stat]"
+msgstr ""
+
+#: functions/basic/stats-admin.php
+msgid "Visitors, visits, page views and countries of origin as numbers on the site, e.g. [djs_stat value=\"visitors_today, views_30, views_total\"]. Without this, everyone who may write posts could show figures that are otherwise reserved for the evaluation."
+msgstr ""
+
+#: functions/basic/stats-public.php
+msgid "Sources"
+msgstr ""
+
+#. translators: 1: Anteil in Prozent, 2: Eintrag, z. B. "62 % Desktop"
+#: functions/basic/stats-public.php
+#, php-format
+msgid "%1$s %% %2$s"
+msgstr ""

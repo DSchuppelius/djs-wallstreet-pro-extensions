@@ -350,6 +350,7 @@ function djs_stats_admin_load(): void {
                 "retention" => max(7, min(3650, absint($_POST["retention"] ?? 400))),
                 "geo" => !empty($_POST["geo"]),
                 "dnt" => !empty($_POST["dnt"]),
+                "public" => !empty($_POST["public"]),
             ]);
             if (!empty($_POST["enabled"]) && !empty($_POST["geo"]) && !djs_stats_geo_ready()) {
                 $notice = djs_stats_geo_update(true) === "" ? "saved" : "geo-failed";
@@ -556,6 +557,8 @@ function djs_stats_settings_form(): void {
     echo esc_html($age < 0 ? __("The database has not been loaded yet.", DJS_EXTENSIONS_PLUGIN) : sprintf(__("The database is %d days old.", DJS_EXTENSIONS_PLUGIN), $age));
     echo "</span></p>";
     echo '<p><label>' . esc_html__("Delete visits after", DJS_EXTENSIONS_PLUGIN) . ' <input type="number" name="retention" min="7" max="3650" class="small-text" value="' . esc_attr((string) $settings["retention"]) . '"> ' . esc_html__("days", DJS_EXTENSIONS_PLUGIN) . '</label><br><span class="description">' . esc_html__("Older visits remain as a summary per month (Months and years).", DJS_EXTENSIONS_PLUGIN) . "</span></p>";
+    echo '<p><label><input type="checkbox" name="public" value="1"' . checked($settings["public"], true, false) . "> " . esc_html__("Show figures publicly with the shortcode [djs_stat]", DJS_EXTENSIONS_PLUGIN) . "</label><br><span class=\"description\">"
+        . esc_html__("Visitors, visits, page views and countries of origin as numbers on the site, e.g. [djs_stat value=\"visitors_today, views_30, views_total\"]. Without this, everyone who may write posts could show figures that are otherwise reserved for the evaluation.", DJS_EXTENSIONS_PLUGIN) . "</span></p>";
     echo '<p><button class="button button-primary" name="djs_stats_action" value="save">' . esc_html__("Save settings", DJS_EXTENSIONS_PLUGIN) . "</button> ";
     echo '<button class="button" name="djs_stats_action" value="geo">' . esc_html__("Load country database now", DJS_EXTENSIONS_PLUGIN) . "</button> ";
     echo '<button class="button button-link-delete" name="djs_stats_action" value="erase" onclick="return confirm(' . esc_attr(wp_json_encode(__("Delete all statistics data of this site? This cannot be undone.", DJS_EXTENSIONS_PLUGIN))) . ')">' . esc_html__("Delete all data", DJS_EXTENSIONS_PLUGIN) . "</button></p>";
