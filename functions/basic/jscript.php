@@ -28,7 +28,7 @@ if ($current_setup->get("scriptconsent_enabled")) {
     function script_cookie_lazy_load() {
         $wp_scripts = wp_scripts();
         // Fremdskripte nur mit ausdruecklicher Zustimmung laden ("dismiss" blockiert weiter)
-        if ((!isset($_COOKIE["scriptconsent_estatus"]) || $_COOKIE["scriptconsent_estatus"] !== "allow") && !isWebBot()) {
+        if ((!isset($_COOKIE["scriptconsent_estatus"]) || $_COOKIE["scriptconsent_estatus"] !== "allow") && !djs_consent_bot()) {
             foreach ($wp_scripts->registered as $jscript) {
                 if (!djs_script_is_foreign($jscript->src))
                     continue;
@@ -104,7 +104,7 @@ if ($current_setup->get("scriptconsent_enabled")) {
      * seinen Inline-Zusaetzen. Ausnahmen: Filter djs_scriptconsent_allow (Handle, Adresse).
      */
     add_filter("script_loader_src", static function ($src, $handle) {
-        if (is_admin() || !djs_script_is_foreign($src) || isWebBot()
+        if (is_admin() || !djs_script_is_foreign($src) || djs_consent_bot()
             || (isset($_COOKIE["scriptconsent_estatus"]) && $_COOKIE["scriptconsent_estatus"] === "allow")
             || apply_filters("djs_scriptconsent_allow", false, $handle, $src)) {
             return $src;
@@ -134,7 +134,7 @@ if ($current_setup->get("scriptconsent_enabled")) {
 
     // Stylesheets entfallen nie - aber die ueber Jetpacks CDN kommen ohne Zustimmung von hier
     add_filter("style_loader_src", static function ($src, $handle) {
-        if (is_admin() || isWebBot() || (isset($_COOKIE["scriptconsent_estatus"]) && $_COOKIE["scriptconsent_estatus"] === "allow")
+        if (is_admin() || djs_consent_bot() || (isset($_COOKIE["scriptconsent_estatus"]) && $_COOKIE["scriptconsent_estatus"] === "allow")
             || apply_filters("djs_scriptconsent_allow", false, $handle, $src)) {
             return $src;
         }
@@ -150,7 +150,7 @@ if ($current_setup->get("scriptconsent_enabled")) {
      * ausgegeben werden und der Merker vorher unvollstaendig waere.
      */
     add_action('wp_footer', function() {
-        $pending = !isset($_COOKIE["scriptconsent_estatus"]) && !isWebBot() && djs_scriptconsent_blocked();
+        $pending = !isset($_COOKIE["scriptconsent_estatus"]) && !djs_consent_bot() && djs_scriptconsent_blocked();
         $title   = $pending
             ? __("External scripts are switched off on this page. Click to decide.", DJS_EXTENSIONS_PLUGIN)
             : djs_scriptconsent_title();

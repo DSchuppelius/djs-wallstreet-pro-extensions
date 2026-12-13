@@ -23,7 +23,7 @@ if ($current_setup->get("scriptconsent_enabled")) {
      * Fremde <script src>-Angaben aus einem HTML-Stueck nehmen (ohne Zustimmung zu Skripten).
      */
     function djs_strip_foreign_scripts($html) {
-        if (!is_string($html) || $html === "" || stripos($html, "<script") === false || is_admin() || is_feed() || isWebBot()
+        if (!is_string($html) || $html === "" || stripos($html, "<script") === false || is_admin() || is_feed() || djs_consent_bot()
             || (isset($_COOKIE["scriptconsent_estatus"]) && $_COOKIE["scriptconsent_estatus"] === "allow")) {
             return $html;
         }
@@ -90,7 +90,7 @@ if ($current_setup->get("cookieconsent_enabled")) {
      * steht dort ein eigenes Platzhalterbild.
      */
     add_filter("pre_get_avatar_data", static function ($args, $id_or_email) {
-        if (is_admin() || isWebBot() || (isset($_COOKIE["cookieconsent_estatus"]) && $_COOKIE["cookieconsent_estatus"] === "allow")
+        if (is_admin() || djs_consent_bot() || (isset($_COOKIE["cookieconsent_estatus"]) && $_COOKIE["cookieconsent_estatus"] === "allow")
             || apply_filters("djs_avatar_consent", false, $id_or_email)) {
             return $args;
         }

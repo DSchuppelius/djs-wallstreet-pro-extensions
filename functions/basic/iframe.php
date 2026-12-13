@@ -132,7 +132,7 @@ function iframe_cookie_lazy_load($content) {
         $post = new DOMDocument();
         $post->loadHTML(mb_encode_numericentity($content, [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8"));
         $iframes = $post->getElementsByTagName("iframe");
-        if ((!isset($_COOKIE["cookieconsent_estatus"]) || $_COOKIE["cookieconsent_estatus"] != "allow") && !isWebBot()) {
+        if ((!isset($_COOKIE["cookieconsent_estatus"]) || $_COOKIE["cookieconsent_estatus"] != "allow") && !djs_consent_bot()) {
             if (count($iframes) > 0 && !headers_sent()) {
                 header("Cache-Control: no-cache, no-store, must-revalidate");
             }
@@ -201,5 +201,19 @@ if(!function_exists('isWebBot')) {
     function isWebBot() {
         return (isset($_SERVER['HTTP_USER_AGENT']) && preg_match('/rambler|abacho|acoi|accona|aspseek|altavista|estyle|scrubby|lycos|geona|ia_archiver|alexa|sogou|skype|facebook|twitter|pinterest|linkedin|naver|bing|google|yahoo|duckduckgo|yandex|baidu|teoma|xing|bot|crawl|slurp|spider|mediapartners|\sask\s|\saol\s/i', $_SERVER['HTTP_USER_AGENT']));
     }
+}
+
+/** Sollen Suchmaschinen aus dem Seiten-Cache bedient werden? Filter djs_extensions_cache_for_bots. */
+function djs_extensions_cache_for_bots(): bool {
+    return (bool) apply_filters("djs_extensions_cache_for_bots", (bool) Extensions_Plugin_Setup::instance()->get("cache_for_bots"));
+}
+
+/**
+ * Ist der Besucher eine Suchmaschine, die alles ohne Rueckfrage bekommt? Mit cache_for_bots nie -
+ * dann gilt sie als Besucher ohne Entscheidung. Alle Stellen, die nach der Einwilligung fragen,
+ * nehmen diese Funktion und nicht isWebBot().
+ */
+function djs_consent_bot(): bool {
+    return isWebBot() && !djs_extensions_cache_for_bots();
 }
 ?>

@@ -1409,3 +1409,11 @@ msgstr "Anzeigen"
 #: functions/basic/stats-admin.php functions/basic/stats-public.php
 msgid "Possible bots (page views)"
 msgstr "Mögliche Bots (Seitenaufrufe)"
+
+#: functions/customizer/childs/plugin_customizer-copyright.php
+msgid "Serve search engines from the page cache"
+msgstr "Suchmaschinen aus dem Seiten-Cache bedienen"
+
+#: functions/customizer/childs/plugin_customizer-copyright.php
+msgid "Search engines normally get every page freshly built, with external scripts and embedded content and without the consent notice. With this option they are treated like visitors who have not decided: they get the cached page, with the notice in place of embedded content and without external scripts. Needs the page cache of WP-Optimize; its cache is emptied once when you change this."
+msgstr "Suchmaschinen bekommen sonst jede Seite frisch erzeugt, mit Fremdskripten und eingebetteten Inhalten und ohne den Einwilligungshinweis. Mit dieser Option gelten sie als Besucher, die nichts entschieden haben: Sie bekommen die gespeicherte Seite, mit dem Hinweis anstelle eingebetteter Inhalte und ohne Fremdskripte. Braucht den Seiten-Cache von WP-Optimize; er wird bei einer Änderung einmal geleert."

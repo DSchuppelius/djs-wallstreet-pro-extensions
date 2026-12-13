@@ -117,6 +117,19 @@ class Plugin_Extension_Copyright_Customizer extends Plugin_Extensions_Customizer
             "description" => esc_html__("How long a consent decision is remembered. 0 = until the browser is closed (session cookie). Applies to external scripts and external content - keep it in line with your privacy policy.", DJS_EXTENSIONS_PLUGIN),
         ]);
 
+        $this->option_setting($wp_customize, "cache_for_bots", [
+            "capability" => "edit_theme_options",
+            "sanitize_callback" => "sanitize_boolean_field",
+        ]);
+
+        $wp_customize->add_control($this->theme_options_name . "[cache_for_bots]", [
+            "label" => esc_html__("Serve search engines from the page cache", DJS_EXTENSIONS_PLUGIN),
+            "section" => "script_section",
+            "type" => "checkbox",
+            "priority" => 120,
+            "description" => esc_html__("Search engines normally get every page freshly built, with external scripts and embedded content and without the consent notice. With this option they are treated like visitors who have not decided: they get the cached page, with the notice in place of embedded content and without external scripts. Needs the page cache of WP-Optimize; its cache is emptied once when you change this.", DJS_EXTENSIONS_PLUGIN),
+        ]);
+
         $this->option_setting($wp_customize, "script_before", [
             "sanitize_callback" => "sanitize_link_field",
         ]);
