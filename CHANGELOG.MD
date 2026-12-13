@@ -1,5 +1,21 @@
 ### Versionhistory
 
+#### Version 1.27.0:
+    1. New option in the Customizer, section of the script consent: "Serve search engines from
+       the page cache" (default: off). Search engines were excluded from the page cache of
+       WP-Optimize because they got their own version of every page - external scripts and
+       embedded content without the consent notice. With the option they count as visitors who
+       have not decided: same page, so the same cached file. Both belong together - a search
+       engine that reached the cache and still got everything would leave its version there for
+       visitors who have not consented. Filter djs_extensions_cache_for_bots
+    2. The exceptions for user agents in WP-Optimize follow the option: the identifiers of the
+       search engines are added, or removed again with the option on. Other entries stay. A
+       change rewrites the settings of WP-Optimize and empties its cache once, right after
+       saving in the Customizer
+    3. All places that ask for consent use djs_consent_bot() instead of isWebBot().
+       tests/page-cache.test.php: the exceptions, that nobody served from the cache gets a
+       version of their own, and that no file asks past the option
+
 #### Version 1.26.0:
     1. Possible bots as a dashed line: the course in the evaluation and the charts days, months
        and years of [djs_stat_chart] show the page views of automated visits next to the counted

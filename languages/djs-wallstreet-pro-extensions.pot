@@ -1277,3 +1277,11 @@ msgstr ""
 #: functions/basic/stats-admin.php functions/basic/stats-public.php
 msgid "Possible bots (page views)"
 msgstr ""
+
+#: functions/customizer/childs/plugin_customizer-copyright.php
+msgid "Serve search engines from the page cache"
+msgstr ""
+
+#: functions/customizer/childs/plugin_customizer-copyright.php
+msgid "Search engines normally get every page freshly built, with external scripts and embedded content and without the consent notice. With this option they are treated like visitors who have not decided: they get the cached page, with the notice in place of embedded content and without external scripts. Needs the page cache of WP-Optimize; its cache is emptied once when you change this."
+msgstr ""
