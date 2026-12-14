@@ -7,10 +7,13 @@
  * License Uri  : http://www.gnu.org/licenses/gpl.html
  */
 wp.domReady(function () {
+    // Beschriftung in der Sprache der Website (functions/scripts.php)
+    const label = window.djsJustifyLabel || 'Justify';
+
     // Register the new block style
     wp.blocks.registerBlockStyle('core/paragraph', {
         name: 'justify',
-        label: 'Blocksatz',
+        label: label,
         isDefault: false,
     });
 
@@ -63,7 +66,7 @@ wp.domReady(function () {
                     el(wp.components.ToolbarGroup, {},
                         el(wp.components.ToolbarButton, {
                             icon: 'editor-justify',
-                            label: 'Blocksatz',
+                            label: label,
                             isActive: hasJustifyClass,
                             isDisabled: hasOtherJustifyClasses(),
                             onClick: () => {

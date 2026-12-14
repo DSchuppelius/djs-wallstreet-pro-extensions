@@ -50,8 +50,15 @@ function extensions_plugin_block_styles() {
 }
 add_action('enqueue_block_assets', 'extensions_plugin_block_styles');
 
+/**
+ * Knopf "Blocksatz" fuer Absaetze im Block-Editor. Die Abhaengigkeiten sind genau die Pakete, die das
+ * Skript nutzt (tests/editor-scripts.test.php prueft das): "wp-editor" darf nicht dabei sein - der Hook
+ * laeuft auch im Widgets-Editor, dort meldet WordPress das Paket als fehlerhaft eingereiht, und seine
+ * doppelt angemeldeten Datenspeicher werfen "Store core/interface is already registered".
+ */
 function custom_justify_alignment_enqueue() {
-    wp_enqueue_script("justify-alignment",                  DJS_EXTENSIONS_PLUGIN_ASSETS_PATH_URI . "js/justify-alignment.js", ['wp-blocks', 'wp-dom', 'wp-rich-text', 'wp-element', 'wp-editor'], extensions_asset_ver("js/justify-alignment.js"));
+    wp_enqueue_script("justify-alignment",                  DJS_EXTENSIONS_PLUGIN_ASSETS_PATH_URI . "js/justify-alignment.js", ['wp-block-editor', 'wp-blocks', 'wp-components', 'wp-compose', 'wp-dom-ready', 'wp-element', 'wp-hooks'], extensions_asset_ver("js/justify-alignment.js"));
+    wp_add_inline_script("justify-alignment", "var djsJustifyLabel = " . wp_json_encode(__("Justify", DJS_EXTENSIONS_PLUGIN)) . ";", "before");
 }
 add_action('enqueue_block_editor_assets', 'custom_justify_alignment_enqueue');
 ?>

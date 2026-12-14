@@ -1,5 +1,16 @@
 ### Versionhistory
 
+#### Version 1.27.1:
+    1. Block editor, "Justify" button for paragraphs: the script no longer depends on
+       "wp-editor". The hook also runs in the widgets editor, where WordPress reported the package
+       as enqueued incorrectly and the editor threw "Store core/interface is already registered".
+       It now depends on exactly the packages it uses (block-editor, blocks, components, compose,
+       dom-ready, element, hooks) - before, some of them only arrived through wp-editor
+    2. The button and the block style are labelled in the language of the website ("Justify",
+       German "Blocksatz") instead of always in German
+    3. tests/editor-scripts.test.php: every wp.<package> a script uses is a dependency, no unused
+       ones, and no block editor script depends on wp-editor
+
 #### Version 1.27.0:
     1. New option in the Customizer, section of the script consent: "Serve search engines from
        the page cache" (default: off). Search engines were excluded from the page cache of
