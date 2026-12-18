@@ -1,5 +1,19 @@
 ### Versionhistory
 
+#### Version 1.27.3:
+    1. Notice for a video that can no longer be played (or only at the broadcaster): the text was
+       dimmed with opacity 0.8, which dimmed the link in it as well - measured live in the dark
+       scheme 3.8:1 for the text and 3.3:1 for the link "Bei ARD ansehen". The text is now dimmed
+       through its color with the token of the theme (--text-muted-share, 92 % without the theme,
+       theme 3.63.11), the link keeps its full color; on the notice, which is lighter than the
+       content, it takes the theme color for tiles (--primary-text-on-tile) like the related posts
+    2. Tests: tests/muted-text.test.php - no fixed value below 92 % for text in the stylesheets of
+       the site (embed, popup, style), the exceptions (icon, preview image) with a reason
+    3. tests/stats.test.php failed on PHP 8.0 to 8.2: the case for IPv6 addresses of one /64 used
+       the documentation range 2001:db8::/32, which PHP up to 8.2 counts as reserved - those
+       addresses were no visitor addresses there and the limit per network did not apply. The
+       case now uses a public prefix; the plugin itself is unchanged (such addresses never visit)
+
 #### Version 1.27.2:
     1. Visitor statistics, [djs_stat_chart]: the home page no longer loads Chart.js and
        djs-charts.js (about 85 kB compressed) because a listed post contains a statistics chart.
