@@ -324,16 +324,12 @@ check("Verteilung: Eintrag aus der Datenbank nur als JSON-Text", in_array("<b>x<
 fresh(true);
 check("Unbekannter Wert und Zahl statt Verteilung: nichts", render_post('[djs_stat_chart value="hits"]') === "" && render_post('[djs_stat_chart value="views_30"]') === "" && $wpdb->queries === []);
 
-// Chart.js wird nur geladen, wenn die Seite ein Diagramm meldet
-$GLOBALS["djs_test_options"] += ["widget_text" => [], "widget_custom_html" => [], "widget_block" => []];
-$GLOBALS["wp_query"] = (object) ["posts" => [(object) ["post_content" => "Text ohne Diagramm"]]];
-check("Seite ohne Diagramm: nichts gemeldet", apply_filters("djs_charts_needed", "") === "");
-$GLOBALS["wp_query"]->posts[] = (object) ["post_content" => 'Text [djs_stat_chart value="months"]'];
-check("Seite mit [djs_stat_chart]: gemeldet", apply_filters("djs_charts_needed", "") === "declarative");
-check("Schon gemeldet bleibt", apply_filters("djs_charts_needed", "script") === "script");
-$GLOBALS["wp_query"] = (object) ["posts" => []];
-$GLOBALS["djs_test_options"]["widget_block"] = [3 => ["content" => '[djs_stat_chart value="devices"]']];
-check("Diagramm in einem Widget: gemeldet", apply_filters("djs_charts_needed", "") === "declarative");
+// Chart.js laedt das AngularJS-Plugin: [djs_stat_chart] steht in dessen Liste der Diagramm-Shortcodes
+// (ob eine Seite dann laedt, prueft tests/stats-chart-loading.test.php mit dem echten Plugin)
+$tags = apply_filters("djs_charts_shortcodes", ["djs-chart"]);
+check("Diagramm-Shortcodes: [djs_stat_chart] eingetragen, [djs-chart] bleibt", in_array("djs_stat_chart", $tags, true) && in_array("djs-chart", $tags, true), implode(",", $tags));
+check("Diagramm-Shortcodes: kein Feld im Filter bricht nichts", apply_filters("djs_charts_shortcodes", null) === ["djs_stat_chart"]);
+check("Keine eigene Ladepruefung ueber djs_charts_needed (sie kannte Listen nicht)", !has_filter("djs_charts_needed"));
 
 // Automatisierte Besuche (stats.php) zaehlen in keiner Abfrage auf die Besuche mit
 fresh(true);

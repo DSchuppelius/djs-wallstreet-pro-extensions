@@ -1,5 +1,21 @@
 ### Versionhistory
 
+#### Version 1.27.2:
+    1. Visitor statistics, [djs_stat_chart]: the home page no longer loads Chart.js and
+       djs-charts.js (about 85 kB compressed) because a listed post contains a statistics chart.
+       The plugin reported the shortcode itself through the filter djs_charts_needed, for every
+       post of the main query - also on lists, where the post is not shown at all (here: a post
+       with the format aside, which the home page leaves out). The shortcode is now added to the
+       chart shortcodes of the AngularJS plugin (filter djs_charts_shortcodes, AngularJS 1.16.0),
+       so the same rules as for [djs-chart] apply: single posts, pages and widgets load from the
+       start, lists only once a chart is actually put out. With an older AngularJS plugin (from
+       1.15.1) the shortcode still loads the scripts when it is put out, only the stylesheet then
+       comes at the end of the page
+    2. Tests: tests/stats-public.test.php checks the filter; new tests/stats-chart-loading.test.php
+       runs the real chart module of the AngularJS plugin next to it (5 cases: home page with a
+       listed statistics chart, single view, widget, list and single view without a chart) and
+       is skipped when that plugin is missing or older than 1.16.0
+
 #### Version 1.27.1:
     1. Block editor, "Justify" button for paragraphs: the script no longer depends on
        "wp-editor". The hook also runs in the widgets editor, where WordPress reported the package

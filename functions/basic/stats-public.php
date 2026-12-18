@@ -350,26 +350,18 @@ function djs_stat_chart_shortcode($atts) {
 }
 add_shortcode('djs_stat_chart', 'djs_stat_chart_shortcode');
 
-// Chart.js laedt das AngularJS-Plugin nur auf Seiten mit einem Diagramm - es sucht nach
-// [djs-chart] im Text. Seiten mit [djs_stat_chart] meldet dieser Filter.
-add_filter("djs_charts_needed", static function ($needed) {
-    if ((string) $needed !== "") {
-        return $needed;
-    }
-    global $wp_query;
-    $texts = [];
-    foreach (($wp_query->posts ?? []) as $queried) {
-        $texts[] = (string) ($queried->post_content ?? "");
-    }
-    foreach (["widget_text", "widget_custom_html", "widget_block"] as $option) {
-        $texts[] = (string) maybe_serialize(get_option($option, []));
-    }
-    foreach ($texts as $text) {
-        if (stripos($text, "[djs_stat_chart") !== false) {
-            return "declarative";
-        }
-    }
-    return $needed;
+// Chart.js laedt das AngularJS-Plugin nur auf Seiten mit einem Diagramm. [djs_stat_chart] steht
+// dort in der Liste der Diagramm-Shortcodes (Filter djs_charts_shortcodes, ab AngularJS 1.16.0),
+// damit gelten dieselben Regeln wie fuer [djs-chart]: Einzelseiten, Seiten und Widgets laden es
+// gleich, Listen (Startseite, Archiv, Suche) erst, wenn ein Diagramm wirklich ausgegeben wird.
+// Vorher meldete dieses Plugin den Kurzcode selbst ueber djs_charts_needed, ohne Liste und
+// Einzelseite zu unterscheiden - die Startseite lud Chart.js, weil ein gelisteter Beitrag ein
+// Diagramm enthielt, das sie gar nicht zeigt. Mit einem aelteren AngularJS-Plugin (ab 1.15.1)
+// laedt der Kurzcode die Skripte bei der Ausgabe selbst, nur das Stylesheet kommt dann spaeter.
+add_filter("djs_charts_shortcodes", static function ($tags) {
+    $tags = is_array($tags) ? $tags : [];
+    $tags[] = "djs_stat_chart";
+    return $tags;
 });
 
 /* -------------------------------------------------------------------------
