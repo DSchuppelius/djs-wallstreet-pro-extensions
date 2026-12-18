@@ -92,7 +92,9 @@ check("Je IPv4-Adresse $n neue Besuche je Stunde", allowed($n + 10, static fn() 
 check("Andere Adresse unberuehrt", djs_stats_allow_new_visit("203.0.113.8"));
 
 reset_throttle();
-check("IPv6: wechselnde Adressen im selben /64 zaehlen zusammen", allowed($n + 10, static fn($i) => "2001:db8:1:2::" . dechex($i + 1)) === $n);
+// Oeffentliches Praefix, nicht 2001:db8::/32: Den Dokumentationsbereich zaehlt PHP bis 8.2 als
+// reserviert (FILTER_FLAG_NO_RES_RANGE), ab 8.3 nicht - der Fall hing sonst an der PHP-Version.
+check("IPv6: wechselnde Adressen im selben /64 zaehlen zusammen", allowed($n + 10, static fn($i) => "2a01:4f8:1:2::" . dechex($i + 1)) === $n);
 
 reset_throttle();
 add_filter("djs_stats_new_visits_per_site", static fn() => 50);
