@@ -6,7 +6,7 @@
 ## Developing
 
 -   **Contributors:** DSchuppelius
--   **Version:** 1.27.1
+-   **Version:** 1.27.2
 -   **Requires at least:** 5.3
 -   **Tested up to:** 6.0
 -   **Requires PHP:** 5.6
@@ -63,6 +63,10 @@ bots, see below) next to the counted figures - they are not part of visitors and
 Over the bars of `months` and `years` it runs as a line (chart type `combo`). `bots="0"` leaves
 it out. Needs DJS-Wallstreet-Pro AngularJS 1.15.0 (`dashed`); with an older version the line is
 solid.
+
+Chart.js is loaded like for `[djs-chart]`: the shortcode is one of the chart shortcodes of the
+AngularJS plugin (filter `djs_charts_shortcodes`, AngularJS 1.16.0). Single posts, pages and
+widgets load it from the start, lists (home page, archives) only once a chart is put out.
 
 `type` takes any chart type of `[djs-chart]` (bar, hbar, line, area, pie, doughnut ...), `title`,
 `height`, `class` and `id` are passed on. The setting "Show figures publicly" applies here too.
