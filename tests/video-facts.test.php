@@ -1,0 +1,209 @@
+<?php
+/*
+ * Created on   : Sat Dec 19 2026
+ * Author       : Daniel Jörg Schuppelius
+ * Author Uri   : https://schuppelius.org
+ * Filename     : video-facts.test.php
+ * License      : GNU General Public License v3 or later
+ * License Uri  : http://www.gnu.org/licenses/gpl.html
+ */
+
+// Angaben zu eingebetteten Videos (functions/basic/video-facts.php): Adressen erkennen, Videos im Inhalt finden und
+// ersetzen, Antworten der Anbieter lesen, Fristen. Ohne WordPress und ohne Abfrage im Netz - die Antworten unten
+// haben den Aufbau der echten Seiten.
+//
+// Aufruf: php tests/video-facts.test.php
+
+if (PHP_SAPI !== "cli") {
+    exit;
+}
+
+define("ABSPATH", __DIR__);
+define("DJS_EXTENSIONS_PLUGIN", "djs-wallstreet-pro-extensions");
+define("DAY_IN_SECONDS", 86400);
+define("HOUR_IN_SECONDS", 3600);
+define("MINUTE_IN_SECONDS", 60);
+define("WEEK_IN_SECONDS", 604800);
+define("MB_IN_BYTES", 1048576);
+date_default_timezone_set("UTC");
+
+function add_action(...$args) {}
+function add_filter(...$args) {}
+function add_shortcode(...$args) {}
+function apply_filters($name, $value) { return $value; }
+function do_action(...$args) {}
+function wp_parse_url($url, $part = -1) { return parse_url($url, $part); }
+function wp_parse_str($text, &$out) { parse_str($text, $out); }
+function wp_strip_all_tags($text) { return trim(strip_tags($text)); }
+function __($text, $domain = "") { return $text; }
+function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES, "UTF-8", false); }
+function esc_html__($text, $domain = "") { return esc_html($text); }
+function esc_url($url) { return htmlspecialchars((string) $url, ENT_QUOTES, "UTF-8", false); }
+function get_the_ID() { return 1; }
+function get_post($id = 0) { return (object) ["ID" => 1, "post_title" => "Ein &quot;Titel&quot; &amp; mehr"]; }
+function get_the_title() { return "A translated title"; }
+function wp_date($format, $time = null) { return gmdate($format, $time ?? time()); }
+function wp_json_encode($data, $flags = 0) { return json_encode($data, $flags); }
+function wp_slash($value) { return is_string($value) ? addslashes($value) : $value; }
+// Angaben eines Kurzbefehls wie in WordPress: benannt oder der Reihe nach
+function shortcode_parse_atts($text) {
+    $atts = [];
+    preg_match_all('~([\w-]+)\s*=\s*"([^"]*)"|([\w-]+)\s*=\s*([^\s"]+)|"([^"]*)"|(\S+)~', trim($text), $m, PREG_SET_ORDER);
+    foreach ($m as $one) {
+        if (($one[1] ?? "") !== "") {
+            $atts[strtolower($one[1])] = $one[2];
+        } elseif (($one[3] ?? "") !== "") {
+            $atts[strtolower($one[3])] = $one[4];
+        } else {
+            $atts[] = ($one[5] ?? "") !== "" ? $one[5] : $one[6];
+        }
+    }
+    return $atts;
+}
+$META = [];
+function get_post_meta($id, $key, $single = false) { global $META; return $META[$id][$key] ?? ""; }
+function update_post_meta($id, $key, $value) { global $META; $META[$id][$key] = is_string($value) ? stripslashes($value) : $value; return true; }
+function delete_post_meta($id, $key) { global $META; unset($META[$id][$key]); return true; }
+
+require __DIR__ . "/../includes/shortcodes_div.php";
+require __DIR__ . "/../functions/basic/video.php";
+require __DIR__ . "/../functions/basic/video-facts.php";
+
+$pruefungen = 0;
+$fehler = 0;
+function check(string $name, $got, $want): void {
+    global $pruefungen, $fehler;
+    $pruefungen++;
+    if ($got !== $want) {
+        $fehler++;
+        echo "FEHLER: $name\n  ist:  " . var_export($got, true) . "\n  soll: " . var_export($want, true) . "\n";
+    }
+}
+$kurz = static fn(?array $video): string => $video === null ? "" : $video["provider"] . ":" . ($video["id"] !== "" ? $video["id"] : $video["name"]);
+$ard  = "Y3JpZDovL2Rhc2Vyc3RlLmRlL3RhdG9ydC8x";
+
+/* ---------- Adressen ---------- */
+
+foreach ([
+    "https://www.youtube.com/watch?v=AbCdEfGhIjK" => "youtube:AbCdEfGhIjK",
+    "https://m.youtube.com/watch?list=PL1&amp;v=AbCdEfGhIjK&amp;t=20s" => "youtube:AbCdEfGhIjK",
+    "https://youtu.be/AbCdEfGhIjK?si=x" => "youtube:AbCdEfGhIjK",
+    "https://www.youtube.com/shorts/AbCdEfGhIjK" => "youtube:AbCdEfGhIjK",
+    "https://www.youtube-nocookie.com/embed/AbCdEfGhIjK?rel=0" => "youtube:AbCdEfGhIjK",
+    "https://www.youtube.com/@kanal" => "",
+    "https://www.zdf.de/video/dokus/terra-x-112/folge-100" => "zdf:folge-100",
+    "https://www.zdf.de/dokumentation/terra-x/folge-100.html" => "zdf:folge-100",
+    "https://ngp.zdf.de/miniplayer/embed/?mediaID=folge-100" => "zdf:folge-100",
+    "https://www.zdf.de/dokus" => "",
+    "https://www.3sat.de/kabarett/happy-hour/folge-102.html" => "3sat:folge-102",
+    "https://www.arte.tv/de/videos/120441-000-A/ein-film/" => "arte:de/120441-000-A",
+    "https://www.ardmediathek.de/video/reihe/titel/das-erste/$ard" => "ard:$ard",
+    "https://www.ardmediathek.de/sendung/reihe/$ard" => "",
+    "https://zdf.de.example.com/video/dokus/x/folge-100" => "",
+    "https://example.com/?u=https://youtu.be/AbCdEfGhIjK" => "",
+    "kein Link" => "",
+] as $url => $want) {
+    check("Adresse $url", $kurz(djs_video_address($url)), $want);
+}
+
+/* ---------- Videos im Inhalt ---------- */
+
+$block = "<!-- wp:embed {\"url\":\"https://www.youtube.com/watch?v=AbCdEfGhIjK\",\"type\":\"video\"} -->\n<figure class=\"wp-block-embed\"><div class=\"wp-block-embed__wrapper\">\nhttps://www.youtube.com/watch?v=AbCdEfGhIjK\n</div><figcaption class=\"wp-element-caption\">Ein <em>Film</em></figcaption></figure>\n<!-- /wp:embed -->";
+foreach ([
+    "Block" => [$block, ["youtube:AbCdEfGhIjK"]],
+    "Kurzbefehl im Block" => ["<!-- wp:shortcode -->\n[zdf url=\"https://www.zdf.de/video/dokus/x-100/folge-100\"]Text[/zdf]\n<!-- /wp:shortcode -->", ["zdf:folge-100"]],
+    "Kennung allein" => ["[zdf media_id=\"folge-100\"] [3sat media_id=folge-102] [arte media_id=\"120441-000-A\" lang=\"fr\"] [ard media_id=\"$ard\"]", ["zdf:folge-100", "3sat:folge-102", "arte:fr/120441-000-A", "ard:$ard"]],
+    "Jetpack" => ["[youtube https://www.youtube.com/watch?v=AbCdEfGhIjK&w=640] und [youtube=https://youtu.be/ZbCdEfGhIjK]", ["youtube:AbCdEfGhIjK", "youtube:ZbCdEfGhIjK"]],
+    "embed und iframe" => ["[embed width=\"600\"]https://youtu.be/AbCdEfGhIjK[/embed]\n[iframe src=\"https://ngp.zdf.de/miniplayer/embed/?mediaID=folge-100\"][/iframe]", ["youtube:AbCdEfGhIjK", "zdf:folge-100"]],
+    "iframe" => ["<p><iframe width=\"560\" src=\"https://www.youtube.com/embed/AbCdEfGhIjK\" allowfullscreen></iframe></p>", ["youtube:AbCdEfGhIjK"]],
+    "Adresse allein" => ["Davor\r\n\r\nhttps://youtu.be/AbCdEfGhIjK\r\n\r\nDanach <a href=\"https://youtu.be/ZbCdEfGhIjK\">Link</a>", ["youtube:AbCdEfGhIjK"]],
+    "Adresse im Absatz" => ["<p>https://www.arte.tv/de/videos/120441-000-A/ein-film/</p>", ["arte:de/120441-000-A"]],
+    "nur erwaehnt" => ["Siehe https://youtu.be/AbCdEfGhIjK im Text.", []],
+    "anderer Anbieter" => ["<!-- wp:embed {\"url\":\"https://www.facebook.com/DieAnstalt/videos/123/\"} --><figure></figure><!-- /wp:embed -->\nhttps://vimeo.com/123", [":Facebook", ":Vimeo"]],
+    "kein Video" => ["<!-- wp:embed {\"url\":\"https://open.spotify.com/playlist/1\"} --><figure></figure><!-- /wp:embed -->", []],
+] as $name => [$content, $want]) {
+    check("Finden: $name", array_map($kurz, djs_video_find($content)), $want);
+}
+$found = djs_video_find("Text davor\n" . $block . "\ndanach")[0];
+check("Finden: Stelle und Bildunterschrift", [substr("Text davor\n" . $block . "\ndanach", $found["at"], $found["length"]) === $block, $found["caption"], $found["link"]],
+    [true, "Ein <em>Film</em>", "https://www.youtube.com/watch?v=AbCdEfGhIjK"]);
+
+/* ---------- Ersetzen ---------- */
+
+$rest = "<!-- wp:paragraph -->\n<p>Ärger \\ und \$1</p>\n<!-- /wp:paragraph -->\n\n";
+$neu  = djs_video_replace($rest . $block . $rest, "youtube", "AbCdEfGhIjK", "https://www.zdf.de/video/dokus/terra-x-112/folge-100?at=1");
+check("Ersetzen: Block wird Kurzbefehl, Bildunterschrift bleibt", $neu, $rest . "<!-- wp:shortcode -->\n[zdf url=\"https://www.zdf.de/folge-100\"]Ein <em>Film</em>[/zdf]\n<!-- /wp:shortcode -->" . $rest);
+check("Ersetzen: das neue wird wieder gefunden", array_map($kurz, djs_video_find($neu)), ["zdf:folge-100"]);
+$zurueck = djs_video_replace($neu, "zdf", "folge-100", "https://youtu.be/ZbCdEfGhIjK");
+check("Ersetzen: und zurueck", [array_map($kurz, djs_video_find($zurueck)), substr_count($zurueck, "<!-- wp:"), substr_count($zurueck, "<!-- /wp:"), str_contains($zurueck, "Ein <em>Film</em></figcaption>")], [["youtube:ZbCdEfGhIjK"], 3, 3, true]);
+$html = "<!-- wp:html --><div><iframe src=\"https://ngp.zdf.de/miniplayer/embed/?mediaID=folge-100\"></iframe></div><!-- /wp:html -->";
+check("Ersetzen: im HTML-Block bleibt der Block", djs_video_replace($html, "zdf", "folge-100", "https://youtu.be/ZbCdEfGhIjK"), "<!-- wp:html --><div>[embed]https://www.youtube.com/watch?v=ZbCdEfGhIjK[/embed]</div><!-- /wp:html -->");
+check("Ersetzen: klassischer Text", array_map($kurz, djs_video_find((string) djs_video_replace("Davor\n\nhttps://youtu.be/AbCdEfGhIjK\n\nDanach", "youtube", "AbCdEfGhIjK", "https://youtu.be/ZbCdEfGhIjK"))), ["youtube:ZbCdEfGhIjK"]);
+check("Ersetzen: jedes Vorkommen", substr_count((string) djs_video_replace("[zdf media_id=\"a-100\"] x [zdf media_id=\"a-100\"]", "zdf", "a-100", "https://www.zdf.de/video/a/b/neu-100"), "neu-100"), 2);
+check("Ersetzen: altes Video fehlt", djs_video_replace($rest, "zdf", "folge-100", "https://youtu.be/ZbCdEfGhIjK"), null);
+check("Ersetzen: keine Adresse eines Videos", djs_video_replace($block, "youtube", "AbCdEfGhIjK", "https://example.com/x"), null);
+
+/* ---------- Antworten der Anbieter ---------- */
+
+check("Laufzeit", array_map("djs_video_iso_seconds", ["PT1H32M23S", "PT51M", "PT2H", "P1DT1S", "PT9.5S", "", "99"]), [5543, 3060, 7200, 86401, 9, 0, 0]);
+
+$zdf = static fn(string $expires): string => '<script id="a" type="application/ld+json">{"@type":"BreadcrumbList","itemListElement":[{"position":1,"name":"Start"},{"position":2,"name":"Dokumentation"},{"position":3,"name":"Terra X History - die Einzeldokus"},{"position":4,"name":"Folge"}]}</script>'
+    . '<script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoObject","name":"Ein Titel","description":"Erster Satz. Zweiter Satz mit https://example.com/x Adresse. ' . str_repeat("Lang ", 80) . '.","uploadDate":"2022-09-10T23:45:00.000000+00:00","expires":' . $expires . ',"duration":"PT1H32M23S"}</script>';
+check("ZDF", djs_video_parse_zdf($zdf('"2027-12-16T22:59:00.000000+00:00"')), ["seconds" => 5543, "title" => "Ein Titel", "source" => "Terra X History", "published" => "2022-09-10", "until" => "2027-12-16", "text" => "Erster Satz. Zweiter Satz mit Adresse."]);
+check("ZDF ohne Frist", djs_video_parse_zdf($zdf("null"))["until"], "");
+check("ZDF ohne Video", djs_video_parse_zdf("<p>Uebersicht</p>"), []);
+
+$dreisat = '<div data-zdfplayer-id="folge-102" data-zdfplayer-fsk="none" data-zdfplayer-video-infos=\'{ "title": &quot;Ein Abend&quot;, "duration": "59 min", "isLivestream": false }\'></div><span>Video verfügbar bis 3.2.2027</span>';
+check("3sat", array_intersect_key(djs_video_parse_3sat($dreisat, "folge-102"), ["seconds" => 1, "title" => 1, "until" => 1]), ["seconds" => 3540, "title" => "Ein Abend", "until" => "2027-02-03"]);
+check("3sat: die Seite zeigt ein anderes Video", djs_video_parse_3sat($dreisat, "folge-999"), []);
+
+$youtube = static fn(string $status, string $extra = ""): string => '{"playabilityStatus":{"status":"' . $status . '","playableInEmbed":true},"videoDetails":{"videoId":"x","title":"Ein \"Titel\" \u00e4","lengthSeconds":"3139","shortDescription":"Erster Satz.\nZweiter Satz. #tag"' . $extra . '},"microformat":{"publishDate":"2022-04-07T08:00:02-07:00","ownerChannelName":"Dokus \u0026 Mehr"}}';
+check("YouTube", djs_video_parse_youtube($youtube("OK")), ["seconds" => 3139, "title" => "Ein \"Titel\" ä", "source" => "Dokus & Mehr", "published" => "2022-04-07", "until" => "", "text" => "Erster Satz. Zweiter Satz.", "locked" => false]);
+check("YouTube verlangt eine Anmeldung", djs_video_parse_youtube($youtube("LOGIN_REQUIRED")), []);
+check("YouTube: eine Uebertragung hat keine Laufzeit", djs_video_parse_youtube($youtube("OK", ',"isLive":true'))["seconds"], 0);
+check("YouTube: Einbettung gesperrt", djs_video_parse_youtube(str_replace('"playableInEmbed":true', '"playableInEmbed":false', $youtube("OK")))["locked"], true);
+
+$arte = json_encode(["data" => ["attributes" => ["metadata" => ["title" => "Ein Film", "description" => "Ein Satz.", "duration" => ["seconds" => 5371]], "rights" => ["begin" => "2026-12-01T04:00:00+00:00", "end" => "2027-03-01T04:00:00+00:00"]]]]);
+check("ARTE", djs_video_parse_arte($arte), ["seconds" => 5371, "title" => "Ein Film", "source" => "ARTE", "published" => "2026-12-01", "until" => "2027-03-01", "text" => "Ein Satz."]);
+$ardjson = json_encode(["widgets" => [["title" => "Folge 1", "embeddable" => false, "availableTo" => "2027-01-19T18:58:00Z", "broadcastedOn" => "2026-12-19T17:00:00Z", "show" => ["title" => "Eine Reihe"], "synopsis" => "Ein Satz.", "publicationService" => ["name" => "Das Erste"], "mediaCollection" => ["embedded" => ["meta" => ["durationSeconds" => 7080]]]]]]);
+check("ARD", djs_video_parse_ard($ardjson), ["seconds" => 7080, "title" => "Folge 1", "source" => "Eine Reihe", "published" => "2026-12-19", "until" => "2027-01-19", "text" => "Ein Satz.", "locked" => true]);
+check("Unbrauchbare Antworten", [djs_video_parse_arte("<html>"), djs_video_parse_ard("{}")], [[], []]);
+
+/* ---------- Am Beitrag ---------- */
+
+$heute = gmdate("Y-m-d");
+$angaben = ["provider" => "zdf", "name" => "ZDF", "id" => "folge-100", "link" => "https://www.zdf.de/folge-100", "state" => "ok", "seconds" => 60, "title" => "Ein \"Titel\" \\ ä", "until" => $heute];
+djs_video_store_post_facts(7, $angaben);
+check("Angaben kommen zurueck, wie sie sind; am letzten Tag laeuft das Video noch", djs_video_post_facts(7), $angaben);
+check("Frist eigens gemerkt", get_post_meta(7, "_djs_video_until"), $heute);
+djs_video_store_post_facts(7, ["until" => gmdate("Y-m-d", time() - 86400)] + $angaben);
+check("Am Tag nach der Frist ist es weg", djs_video_post_facts(7)["state"], "gone");
+djs_video_store_post_facts(7, []);
+check("Loeschen", [djs_video_post_facts(7), get_post_meta(7, "_djs_video_until")], [[], ""]);
+
+/* ---------- Hinweis statt Player ---------- */
+
+djs_video_store_post_facts(1, ["state" => "gone"] + $angaben);
+$hinweis = djs_video_gone_filter('<p>Vorher</p><figure><div><a href="https://www.zdf.de/folge-100">https://www.zdf.de/folge-100</a></div></figure>');
+check("Verschwunden, nur die nackte Adresse uebrig: Hinweis statt totem Link", [substr_count($hinweis, 'class="djs-video-gone"'), str_contains($hinweis, "zdf.de/folge-100"), str_contains($hinweis, "<p>Vorher</p>")], [1, false, true]);
+check("Hinweis: Suche nach dem Titel beim Sender und bei YouTube", preg_match_all('~href="([^"]+)"~', $hinweis, $links) ? $links[1] : null, ["https://www.zdf.de/suche?q=Ein%20%22Titel%22%20%26%20mehr", "https://www.youtube.com/results?search_query=Ein%20%22Titel%22%20%26%20mehr"]);
+check("Absatz mit nackter Adresse: kein <div> in <p>", str_starts_with(djs_video_gone_filter('<p><a href="https://www.zdf.de/folge-100">https://www.zdf.de/folge-100</a></p>'), '<div class="djs-video-gone"'), true);
+$text = '<p>Siehe <a href="https://www.zdf.de/folge-100">die Folge</a> und <a href="https://www.zdf.de/folge-200">https://www.zdf.de/folge-200</a></p>';
+check("Links im Text und andere Adressen bleiben", djs_video_gone_filter($text), $text);
+djs_video_store_post_facts(1, $angaben);
+$text = '<p><a href="https://www.zdf.de/folge-100">https://www.zdf.de/folge-100</a></p>';
+check("Laeuft das Video noch, bleibt ein Link, wie er ist", djs_video_gone_filter($text), $text);
+
+// So kommt es von WordPress: die Adresse als blosser Text in der Einbettung
+$block = "<figure class=\"wp-block-embed\"><div class=\"wp-block-embed__wrapper\">\nhttps://www.zdf.de/folge-100\n</div></figure>";
+$html  = djs_video_gone_filter($block);
+check("Anbieter antwortet nicht: Link statt leerer Flaeche", [str_contains($html, '<p class="djs-video-link"><a href="https://www.zdf.de/folge-100"'), str_contains($html, "Watch at ZDF"), str_ends_with(trim($html), "</div></figure>")], [true, true, true]);
+djs_video_store_post_facts(1, ["state" => "gone"] + $angaben);
+$html = djs_video_gone_filter($block);
+check("Verschwunden, Adresse als Text: Hinweis in der Einbettung", [substr_count($html, 'class="djs-video-gone"'), str_contains($html, "folge-100"), str_starts_with($html, '<figure class="wp-block-embed"><div class="wp-block-embed__wrapper">'), str_ends_with($html, "</div></figure>")], [1, false, true, true]);
+check("Absatz nur aus der Adresse", str_starts_with(djs_video_gone_filter("<p>https://www.zdf.de/folge-100</p>"), '<div class="djs-video-gone"'), true);
+$text = '<p>Siehe https://www.zdf.de/folge-100 und <b>hier</b></p><p>https://www.zdf.de/folge-200</p><p><a href="https://example.org/">https://www.zdf.de/folge-200</a></p>';
+check("Adresse im Satz und andere Videos bleiben", djs_video_gone_filter($text), $text);
+
+echo $fehler ? "$fehler von $pruefungen Pruefungen fehlgeschlagen\n" : "$pruefungen Pruefungen bestanden\n";
+exit($fehler ? 1 : 0);

@@ -29,6 +29,8 @@ defined('ABSPATH') or die('Hm, Are you ok?');
 // Das Ergebnis liegt netzwerkweit im Zwischenspeicher: vorhanden eine Woche, geloescht 30 Tage,
 // unklar sechs Stunden. Je Seitenaufruf werden hoechstens zwei Videos neu abgefragt, der Rest beim
 // naechsten Aufruf - eine Archivseite mit vielen Videos wartet also nie lange auf fremde Server.
+//
+// Laufzeit, Kanal und Frist eines Videos holt der Hintergrund (video-facts.php).
 
 /** Anbieter und Video-ID zu einer iframe-Adresse - oder null, wenn die Adresse kein bekanntes Video ist. */
 function djs_video_source($src) {
@@ -137,16 +139,21 @@ function djs_video_state($provider, $id) {
     $checked++;
 
     $state = djs_video_remote_state($provider, $id);
+    djs_video_store_state($provider, $id, $state);
+    return $state === "unknown" ? "ok" : $state;
+}
+
+/** Merkt den Zustand eines Videos netzwerkweit. */
+function djs_video_store_state($provider, $id, $state) {
+    $key = "djs_vid_" . md5($provider . ":" . $id);
     if ($state === "gone") {
         set_site_transient($key, "gone", 30 * DAY_IN_SECONDS);
     } elseif ($state === "unknown") {
         set_site_transient($key, "ok", 6 * HOUR_IN_SECONDS);
-        $state = "ok";
     } else {
         // gestreut, damit nicht alle Videos am selben Tag neu geprueft werden
         set_site_transient($key, $state, WEEK_IN_SECONDS + wp_rand(0, DAY_IN_SECONDS));
     }
-    return $state;
 }
 
 /** true, wenn das Video beim Anbieter nicht mehr abrufbar ist. */
@@ -179,7 +186,18 @@ function djs_video_locked_html(array $video, $src) {
     return apply_filters("djs_video_locked_notice", $html, $video, $src);
 }
 
-/** Der Hinweis, der an die Stelle des Players tritt. */
+/** Adressen, unter denen sich ein Video wiederfinden laesst: [Name => Adresse]. */
+function djs_video_searches($title, $name) {
+    $query = rawurlencode(trim(html_entity_decode(wp_strip_all_tags((string) $title), ENT_QUOTES | ENT_HTML5, "UTF-8")));
+    $all   = [
+        "ZDF"     => "https://www.zdf.de/suche?q=" . $query,
+        "YouTube" => "https://www.youtube.com/results?search_query=" . $query,
+    ];
+    $own   = ["ARTE" => "https://www.arte.tv/de/search/?q=" . $query, "ARD" => "https://www.ardmediathek.de/suche/" . $query];
+    return isset($own[$name]) ? [$name => $own[$name]] + $all : $all;
+}
+
+/** Der Hinweis, der an die Stelle des Players tritt, mit der Suche nach dem Titel des Beitrags. */
 function djs_video_gone_html(array $video, $src) {
     $html = '<div class="djs-video-gone" role="note"><span class="djs-video-gone__icon" aria-hidden="true"></span>'
         . '<p class="djs-video-gone__title">' . esc_html__("Video no longer available", DJS_EXTENSIONS_PLUGIN) . "</p>"
@@ -187,7 +205,21 @@ function djs_video_gone_html(array $video, $src) {
             /* translators: %s: Name des Anbieters, z. B. ZDF oder YouTube */
             __("This video has been removed from %s or is no longer public there.", DJS_EXTENSIONS_PLUGIN),
             $video["name"]
-        )) . "</p></div>";
+        )) . "</p>";
+    // der gespeicherte Titel, nicht get_the_title(): Auf einer uebersetzten Seite faende der uebersetzte das Video nicht
+    $title = trim((string) (get_post()->post_title ?? ""));
+    if ($title !== "") {
+        $links = [];
+        foreach (djs_video_searches($title, $video["name"]) as $name => $url) {
+            $links[] = '<a href="' . esc_url($url) . '" target="_blank" rel="noopener noreferrer">' . esc_html(sprintf(
+                /* translators: %s: name of a provider, e.g. ZDF or YouTube */
+                __("Search at %s", DJS_EXTENSIONS_PLUGIN),
+                $name
+            )) . "</a>";
+        }
+        $html .= '<p class="djs-video-gone__search">' . implode(" ", $links) . "</p>";
+    }
+    $html .= "</div>";
     // Numerische Entitaeten wie beim Einwilligungs-Hinweis: der folgende Filter liest den Inhalt mit
     // DOMDocument ein, das Umlaute sonst falsch deutet
     $html = mb_encode_numericentity($html, [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8");
@@ -195,21 +227,59 @@ function djs_video_gone_html(array $video, $src) {
 }
 
 /**
+ * Liefert der Anbieter keinen Player, laesst WordPress die nackte Adresse stehen - als blossen Text in der Einbettung, im
+ * Absatz oder als Link, der nur sich selbst nennt. Ist das Video weg, tritt an ihre Stelle derselbe Hinweis wie beim Player;
+ * laeuft es noch (der Anbieter war nur gerade nicht zu erreichen), fuehrt ein Link dorthin. $known: djs_video_post_facts().
+ */
+function djs_video_bare_links($content, array $known) {
+    $address = 'https?://[^\s<>"]+';
+    $link    = '<a\s[^>]*?href="[^"]+"[^>]*>\s*(?<link>' . $address . ')\s*</a>';
+    $out     = preg_replace_callback(
+        '~(?<open><(?<tag>p|div|figure)(?:\s[^>]*)?>\s*)(?:(?<text>' . $address . ')|' . $link . ')(?<close>\s*</\k<tag>>)~i',
+        static function ($match) use ($known) {
+            $src   = html_entity_decode(($match["text"] ?? "") !== "" ? $match["text"] : $match["link"], ENT_QUOTES | ENT_HTML5, "UTF-8");
+            $video = djs_video_address($src);
+            if (!$video || $video["provider"] !== $known["provider"] || $video["id"] !== $known["id"]) {
+                return $match[0];
+            }
+            if ($known["state"] === "gone") {
+                $html = djs_video_gone_html($known, $src);
+            } elseif ($match["text"] !== "") {
+                $html = '<p class="djs-video-link"><a href="' . esc_url($src) . '" target="_blank" rel="noopener noreferrer">' . esc_html(sprintf(
+                    /* translators: %s: name of a provider, e.g. ZDF or YouTube */
+                    __("Watch at %s", DJS_EXTENSIONS_PLUGIN),
+                    $known["name"]
+                )) . "</a></p>";
+            } else {
+                return $match[0];
+            }
+            // ein Absatz nimmt weder den Hinweis noch einen zweiten Absatz auf
+            return strtolower($match["tag"]) === "p" ? $html : $match["open"] . $html . $match["close"];
+        },
+        $content
+    );
+    return $out === null ? $content : $out;
+}
+
+/**
  * Ersetzt die Player geloeschter Videos im Inhalt. Laeuft vor dem Einwilligungs-Hinweis (15).
  * Nebenbei merkt sich der Beitrag, welche seiner Videos fehlen (Uebersicht im Backend,
  * video-admin.php) und welches Vorschaubild zu ihm gehoert (video-preview.php).
- *
- * @param bool $remember_always auch merken, wenn der Aufruf nicht die Hauptschleife einer Seite ist (Durchlauf im Backend)
  */
-function djs_video_gone_filter($content, $remember_always = false) {
-    if (empty($content) || stripos($content, "<iframe") === false || !apply_filters("djs_video_check_enabled", true)) {
+function djs_video_gone_filter($content) {
+    if (empty($content) || !apply_filters("djs_video_check_enabled", true)) {
         return $content;
+    }
+    // Was am Beitrag steht, weiss mehr als die Abfrage hier: auch, dass die Frist eines Videos vorbei ist
+    $known = djs_video_post_facts((int) get_the_ID());
+    if (stripos($content, "<iframe") === false) {
+        return $known ? djs_video_bare_links($content, $known) : $content;
     }
 
     $issues  = [];
     $preview = "";
     $seen    = 0;
-    $out = preg_replace_callback('~<iframe\b[^>]*>.*?</iframe>~is', static function ($match) use (&$issues, &$preview, &$seen) {
+    $out = preg_replace_callback('~<iframe\b[^>]*>.*?</iframe>~is', static function ($match) use (&$issues, &$preview, &$seen, $known) {
         if (!preg_match('~\ssrc\s*=\s*(["\'])(.*?)\1~is', $match[0], $src)) {
             return $match[0];
         }
@@ -218,7 +288,9 @@ function djs_video_gone_filter($content, $remember_always = false) {
             return $match[0];
         }
         $seen++;
-        $state = djs_video_state($video["provider"], $video["id"]);
+        $video += ["link" => djs_video_link($video["provider"], $video["id"])];
+        $over   = $known && $known["state"] === "gone" && $known["provider"] === $video["provider"] && $known["id"] === $video["id"];
+        $state  = $over ? "gone" : djs_video_state($video["provider"], $video["id"]);
         if ($state === "gone" || $state === "locked") {
             $issues[] = ["state" => $state, "name" => $video["name"], "id" => $video["id"]];
             return $state === "gone" ? djs_video_gone_html($video, $src[2]) : djs_video_locked_html($video, $src[2]);
@@ -230,7 +302,7 @@ function djs_video_gone_filter($content, $remember_always = false) {
     }, $content);
 
     // nur fuer den Beitrag, dessen Inhalt gerade als Hauptinhalt der Seite entsteht
-    if ($seen > 0 && function_exists("djs_video_remember") && ($remember_always || (is_singular() && in_the_loop() && is_main_query()))) {
+    if ($seen > 0 && function_exists("djs_video_remember") && is_singular() && in_the_loop() && is_main_query()) {
         djs_video_remember($issues, $preview);
     }
 
