@@ -1289,3 +1289,86 @@ msgstr ""
 #: functions/scripts.php
 msgid "Justify"
 msgstr ""
+
+#: functions/basic/video-admin.php:128
+msgid "You are not allowed to edit this post."
+msgstr ""
+
+#: functions/basic/video-admin.php:132
+msgid "This is not the address of a video at ZDF, 3sat, ARTE, ARD or YouTube."
+msgstr ""
+
+#: functions/basic/video-admin.php:135
+msgid "There is no video at this address."
+msgstr ""
+
+#: functions/basic/video-admin.php:140
+msgid "The old video was not found in the text of the post. Please replace it in the editor."
+msgstr ""
+
+#: functions/basic/video-admin.php:162
+msgid "You are not allowed to do this."
+msgstr ""
+
+#: functions/basic/video-admin.php:208
+msgid "Search for the title"
+msgstr ""
+
+#: functions/basic/video-admin.php:209
+msgid "New address"
+msgstr ""
+
+#. translators: %s: title of a post
+#: functions/basic/video-admin.php:229
+#, php-format
+msgid "New address of the video for: %s"
+msgstr ""
+
+#. translators: %s: date
+#: functions/basic/video-admin.php:259
+#, php-format
+msgid "available until %s"
+msgstr ""
+
+#. translators: %d: number of videos
+#: functions/basic/video-admin.php:296
+#, php-format
+msgid "Videos replaced: %d"
+msgstr ""
+
+#: functions/basic/video-admin.php:303
+msgid "Videos at ZDF, 3sat, ARTE, ARD and YouTube are checked in the background, each about every two weeks. Visitors see a notice instead of the player if a video no longer exists. Found the video elsewhere? Paste its address and save: it takes the place of the old one, and the previous state stays available as a revision."
+msgstr ""
+
+#. translators: %d: number of posts
+#: functions/basic/video-admin.php:338
+#, php-format
+msgid "Ending soon (%d)"
+msgstr ""
+
+#. translators: %d: number of weeks
+#: functions/basic/video-admin.php:340
+#, php-format
+msgid "The broadcaster removes these videos within the next %d weeks."
+msgstr ""
+
+#. translators: %d: number of posts
+#: functions/basic/video-admin.php:345
+#, php-format
+msgid "No longer available (%d)"
+msgstr ""
+
+#. translators: %d: number of posts
+#: functions/basic/video-admin.php:346
+msgid "Posts whose embedded video no longer exists at the provider, or which the provider does not allow to be embedded."
+msgstr ""
+
+#: functions/basic/video-admin.php:349
+msgid "Insert the new addresses"
+msgstr ""
+
+#. translators: %s: name of a provider, e.g. ZDF or YouTube
+#: functions/basic/video.php:215
+#, php-format
+msgid "Search at %s"
+msgstr ""

@@ -6,7 +6,7 @@
 ## Developing
 
 -   **Contributors:** DSchuppelius
--   **Version:** 1.27.3
+-   **Version:** 1.28.0
 -   **Requires at least:** 5.3
 -   **Tested up to:** 6.0
 -   **Requires PHP:** 5.6
@@ -17,6 +17,28 @@
 ## Description
 
 A Plugin to extend the theme DJS-Wallstreet-Pro
+
+## Embedded videos
+
+Videos at ZDF, 3sat, ARTE, ARD and YouTube are checked by the server, without data of the visitors and
+without access keys: in the background (25 posts twice a day, filter `djs_video_cron_step`), when a post
+is shown and with the button under Tools > Check videos. Visitors see a notice instead of the player if
+a video no longer exists, or a link if the provider does not allow the embedding.
+
+**Tools > Check videos** lists the posts whose video ends within the next four weeks and those whose
+video is gone, each with a ready-made search at the providers. A new address takes the place of the old
+video in the text (block, shortcode, iframe or plain address; the caption stays); the previous state
+remains as a revision.
+
+The check also reads the running time, the channel or series, the day of publication and - except for
+YouTube - the day until which the video is available. A video past that day counts as gone, even if
+the page of the provider still answers. For other plugins and themes:
+
+| Function | Result |
+| --- | --- |
+| `djs_video_post_facts( $post_id )` | stored facts of the first video of a post: `provider`, `name`, `id`, `link`, `state` (`ok`, `gone`, `locked`, `unknown`), `seconds`, `title`, `source`, `published`, `until`, `text`. Empty without a checked video; never asks a provider |
+| `djs_video_find( $content )` | the videos in a stored text, without rendering it |
+| `djs_video_check_post( $post_id )` | checks a post now; action `djs_video_post_checked` afterwards |
 
 ## Figures for the site: [djs_stat]
 

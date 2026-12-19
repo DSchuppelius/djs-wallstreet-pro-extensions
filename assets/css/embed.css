@@ -3,8 +3,9 @@
 }
 
 /* Hinweis anstelle eines Players, dessen Video es beim Anbieter nicht mehr gibt (functions/basic/video.php).
-   WordPress haelt im Einbettungs-Block per ::before die Video-Hoehe frei - hier nicht noetig. */
-figure.wp-block-embed.wp-block-embed .wp-block-embed__wrapper:has(.djs-video-gone)::before {
+   WordPress haelt im Einbettungs-Block per ::before die Video-Hoehe frei - hier nicht noetig, ebenso wenig fuer den
+   Link, der bleibt, wenn der Anbieter gerade nicht antwortet. */
+figure.wp-block-embed.wp-block-embed .wp-block-embed__wrapper:has(.djs-video-gone, .djs-video-link)::before {
     content: none;
     display: none;
 }
@@ -25,7 +26,7 @@ figure.wp-block-embed.wp-block-embed .wp-block-embed__wrapper:has(.djs-video-gon
 }
 
 .djs-video-gone__icon {
-    grid-row: span 2;
+    grid-row: span 3;
     width: 2.75rem;
     height: 2.75rem;
     background-color: currentColor;
@@ -48,6 +49,28 @@ figure.wp-block-embed.wp-block-embed .wp-block-embed__wrapper:has(.djs-video-gon
     font-size: 0.9em;
     line-height: 1.45;
     color: color-mix(in oklab, currentColor var(--text-muted-share, 92%), transparent);
+}
+
+/* Suche nach dem Titel beim Sender und bei YouTube */
+.djs-video-gone .djs-video-gone__search {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.25rem;
+    margin: 0.25rem 0 0;
+    font-weight: 600;
+}
+
+.djs-video-gone__search a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+}
+
+.djs-video-link a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    font-weight: 600;
 }
 
 /* Verweis statt Player: der Anbieter laesst die Einbettung dieser Sendung nicht zu */

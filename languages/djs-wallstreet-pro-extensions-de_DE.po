@@ -1421,3 +1421,86 @@ msgstr "Suchmaschinen bekommen sonst jede Seite frisch erzeugt, mit Fremdskripte
 #: functions/scripts.php
 msgid "Justify"
 msgstr "Blocksatz"
+
+#: functions/basic/video-admin.php:128
+msgid "You are not allowed to edit this post."
+msgstr "Diesen Beitrag darfst du nicht bearbeiten."
+
+#: functions/basic/video-admin.php:132
+msgid "This is not the address of a video at ZDF, 3sat, ARTE, ARD or YouTube."
+msgstr "Das ist nicht die Adresse eines Videos bei ZDF, 3sat, ARTE, ARD oder YouTube."
+
+#: functions/basic/video-admin.php:135
+msgid "There is no video at this address."
+msgstr "Unter dieser Adresse gibt es kein Video."
+
+#: functions/basic/video-admin.php:140
+msgid "The old video was not found in the text of the post. Please replace it in the editor."
+msgstr "Das alte Video steht nicht auffindbar im Text des Beitrags. Bitte im Editor ersetzen."
+
+#: functions/basic/video-admin.php:162
+msgid "You are not allowed to do this."
+msgstr "Dafür fehlt dir die Berechtigung."
+
+#: functions/basic/video-admin.php:208
+msgid "Search for the title"
+msgstr "Nach dem Titel suchen"
+
+#: functions/basic/video-admin.php:209
+msgid "New address"
+msgstr "Neue Adresse"
+
+#. translators: %s: title of a post
+#: functions/basic/video-admin.php:229
+#, php-format
+msgid "New address of the video for: %s"
+msgstr "Neue Adresse des Videos für: %s"
+
+#. translators: %s: date
+#: functions/basic/video-admin.php:259
+#, php-format
+msgid "available until %s"
+msgstr "abrufbar bis %s"
+
+#. translators: %d: number of videos
+#: functions/basic/video-admin.php:296
+#, php-format
+msgid "Videos replaced: %d"
+msgstr "Ersetzte Videos: %d"
+
+#: functions/basic/video-admin.php:303
+msgid "Videos at ZDF, 3sat, ARTE, ARD and YouTube are checked in the background, each about every two weeks. Visitors see a notice instead of the player if a video no longer exists. Found the video elsewhere? Paste its address and save: it takes the place of the old one, and the previous state stays available as a revision."
+msgstr "Videos bei ZDF, 3sat, ARTE, ARD und YouTube werden im Hintergrund geprüft, jedes etwa alle zwei Wochen. Gibt es ein Video nicht mehr, sehen Besucher statt des Players einen Hinweis. Du hast das Video woanders gefunden? Adresse einfügen und speichern: Es tritt an die Stelle des alten, der bisherige Stand bleibt als Revision erhalten."
+
+#. translators: %d: number of posts
+#: functions/basic/video-admin.php:338
+#, php-format
+msgid "Ending soon (%d)"
+msgstr "Läuft bald ab (%d)"
+
+#. translators: %d: number of weeks
+#: functions/basic/video-admin.php:340
+#, php-format
+msgid "The broadcaster removes these videos within the next %d weeks."
+msgstr "Der Sender nimmt diese Videos in den nächsten %d Wochen aus dem Netz."
+
+#. translators: %d: number of posts
+#: functions/basic/video-admin.php:345
+#, php-format
+msgid "No longer available (%d)"
+msgstr "Nicht mehr abrufbar (%d)"
+
+#. translators: %d: number of posts
+#: functions/basic/video-admin.php:346
+msgid "Posts whose embedded video no longer exists at the provider, or which the provider does not allow to be embedded."
+msgstr "Beiträge, deren eingebettetes Video es beim Anbieter nicht mehr gibt oder das er nicht einbetten lässt."
+
+#: functions/basic/video-admin.php:349
+msgid "Insert the new addresses"
+msgstr "Neue Adressen einsetzen"
+
+#. translators: %s: name of a provider, e.g. ZDF or YouTube
+#: functions/basic/video.php:215
+#, php-format
+msgid "Search at %s"
+msgstr "Bei %s suchen"

@@ -1,5 +1,28 @@
 ### Versionhistory
 
+#### Version 1.28.0:
+    1. Embedded videos: running time, channel or series, day of publication and - at ZDF, 3sat, ARTE
+       and ARD - the day until which a video is available are read by the server and stored with the
+       post (functions/basic/video-facts.php). Without access keys and without data of the visitors;
+       in the background (25 posts twice a day), after saving a post and in the manual run, never
+       while a page is being shown. djs_video_post_facts() gives them to other plugins
+    2. A video past its deadline now counts as gone. ZDF keeps the page of such a video and answers
+       with 200 - visitors got an empty player
+    3. A YouTube video whose owner does not allow the embedding is recognised; the notice links to the
+       video at the provider (so far only ARD)
+    4. Tools > Check videos: new list "Ending soon" (the next four weeks), a ready-made search for
+       every video and a field for its new address. The new video takes the place of the old one in
+       the text - block, shortcode, iframe or plain address -, the caption stays, the previous state
+       remains as a revision. The list of missing videos is split into pages of 50 (it ended at 500)
+    5. The notice for a missing video offers a search for the title at the provider and at YouTube. It
+       also appears where WordPress only had the plain address left: a provider no longer delivers a
+       player for a video that is gone, so the page showed a dead link or nothing at all. If the video
+       still runs and the provider just did not answer, a link "Watch at ..." takes that place
+    6. The check finds the videos of a post in its stored text (djs_video_find) instead of rendering it:
+       no shortcodes run and no oEmbed request goes out just to read an address
+    7. Tests: tests/video-facts.test.php (addresses, finding and replacing in all forms, answers of the
+       five providers, deadline)
+
 #### Version 1.27.3:
     1. Notice for a video that can no longer be played (or only at the broadcaster): the text was
        dimmed with opacity 0.8, which dimmed the link in it as well - measured live in the dark
