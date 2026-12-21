@@ -30,7 +30,8 @@ date_default_timezone_set("UTC");
 function add_action(...$args) {}
 function add_filter(...$args) {}
 function add_shortcode(...$args) {}
-function apply_filters($name, $value) { return $value; }
+$GEFILTERT = [];
+function apply_filters($name, $value) { global $GEFILTERT; return $GEFILTERT[$name] ?? $value; }
 function do_action(...$args) {}
 function wp_parse_url($url, $part = -1) { return parse_url($url, $part); }
 function wp_parse_str($text, &$out) { parse_str($text, $out); }
@@ -40,7 +41,8 @@ function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES, "
 function esc_html__($text, $domain = "") { return esc_html($text); }
 function esc_url($url) { return htmlspecialchars((string) $url, ENT_QUOTES, "UTF-8", false); }
 function get_the_ID() { return 1; }
-function get_post($id = 0) { return (object) ["ID" => 1, "post_title" => "Ein &quot;Titel&quot; &amp; mehr"]; }
+$INHALT = [];
+function get_post($id = 0) { global $INHALT; return (object) ["ID" => $id ?: 1, "post_title" => "Ein &quot;Titel&quot; &amp; mehr", "post_content" => $INHALT[$id] ?? ""]; }
 function get_the_title() { return "A translated title"; }
 function wp_date($format, $time = null) { return gmdate($format, $time ?? time()); }
 function wp_json_encode($data, $flags = 0) { return json_encode($data, $flags); }
@@ -64,6 +66,30 @@ $META = [];
 function get_post_meta($id, $key, $single = false) { global $META; return $META[$id][$key] ?? ""; }
 function update_post_meta($id, $key, $value) { global $META; $META[$id][$key] = is_string($value) ? stripslashes($value) : $value; return true; }
 function delete_post_meta($id, $key) { global $META; unset($META[$id][$key]); return true; }
+
+// Der Anbieter: Statuscode und Seite, die er herausgibt
+$ANTWORT = ["code" => 200, "body" => ""];
+function wp_safe_remote_get($url, $args = []) { global $ANTWORT; return $ANTWORT; }
+function wp_safe_remote_head($url, $args = []) { global $ANTWORT; return $ANTWORT; }
+function is_wp_error($thing) { return false; }
+function wp_remote_retrieve_response_code($response) { return $response["code"]; }
+function wp_remote_retrieve_body($response) { return $response["body"]; }
+function get_site_transient($key) { return false; }
+function set_site_transient($key, $value, $age = 0) { return true; }
+function wp_rand($min = 0, $max = 0) { return $min; }
+// Angemeldete Aufgaben, und eine Datenbank, die nur die offenen Beitraege kennt
+$GEPLANT = [];
+function wp_next_scheduled($hook) { global $GEPLANT; return $GEPLANT[$hook] ?? false; }
+function wp_schedule_single_event($time, $hook) { global $GEPLANT; $GEPLANT[$hook] = $time; return true; }
+function djs_video_content_sql() { return "1=1"; }
+function djs_video_store_issues($id, $issues, $preview = "") {}
+$OFFEN = [];
+$wpdb = new class {
+    public $posts = "wp_posts";
+    public $postmeta = "wp_postmeta";
+    public function prepare($sql, ...$args) { return (int) end($args); }
+    public function get_col($limit) { global $OFFEN; return array_slice(array_filter($OFFEN, static fn(int $id): bool => !isset($GLOBALS["META"][$id]["_djs_video_checked"])), 0, $limit); }
+};
 
 require __DIR__ . "/../includes/shortcodes_div.php";
 require __DIR__ . "/../functions/basic/video.php";
@@ -180,6 +206,53 @@ djs_video_store_post_facts(7, ["until" => gmdate("Y-m-d", time() - 86400)] + $an
 check("Am Tag nach der Frist ist es weg", djs_video_post_facts(7)["state"], "gone");
 djs_video_store_post_facts(7, []);
 check("Loeschen", [djs_video_post_facts(7), get_post_meta(7, "_djs_video_until")], [[], ""]);
+
+/* ---------- Neue und bisherige Angaben ---------- */
+
+$neu     = ["provider" => "youtube", "state" => "ok", "seconds" => 0, "title" => ""];
+$bekannt = ["provider" => "youtube", "state" => "ok", "seconds" => 3139, "title" => "Ein Titel", "until" => ""];
+check("Noch nichts bekannt: die neuen Angaben gelten", djs_video_merge_facts($neu + ["thin" => true], []), $neu + ["thin" => true]);
+check("Keine Antwort: die bisherigen gelten weiter", djs_video_merge_facts(["state" => "unknown"] + $neu, $bekannt), $bekannt);
+check("Nur \"gibt es\": Laufzeit und Titel bleiben", array_intersect_key(djs_video_merge_facts($neu + ["thin" => true], ["state" => "gone"] + $bekannt), ["state" => 1, "seconds" => 1, "title" => 1]), ["state" => "ok", "seconds" => 3139, "title" => "Ein Titel"]);
+check("... aber nach der Frist ist es weg", djs_video_merge_facts($neu + ["thin" => true], ["until" => "2020-01-01"] + $bekannt)["state"], "gone");
+check("Neue Angaben ersetzen alte", djs_video_merge_facts(["seconds" => 60] + $neu, $bekannt)["seconds"], 60);
+check("Verschwunden bleibt verschwunden", djs_video_merge_facts(["state" => "gone"] + $neu, $bekannt)["state"], "gone");
+
+/* ---------- Der Hintergrund ---------- */
+
+$META    = [];
+$GEPLANT = [];
+$OFFEN   = range(101, 160);
+foreach ($OFFEN as $id) {
+    $INHALT[$id] = "https://www.zdf.de/folge-" . $id;
+}
+$ANTWORT = ["code" => 200, "body" => '<script type="application/ld+json">{"@type":"VideoObject","name":"Folge","duration":"PT44M"}</script>'];
+djs_video_check_cron();
+check("Ein Durchlauf prueft 25 und meldet den naechsten an", [count($META), djs_video_post_facts(101)["seconds"], isset($GEPLANT["djs_video_catch_up"])], [25, 2640, true]);
+check("... in fuenf Minuten", abs($GEPLANT["djs_video_catch_up"] - time() - 300) <= 2, true);
+$GEPLANT = [];
+djs_video_check_cron();
+$GEPLANT = [];
+djs_video_check_cron();
+check("Ist alles geprueft, endet die Kette", [count($META), $GEPLANT], [60, []]);
+$GEFILTERT["djs_video_check_enabled"] = false;
+$META = [];
+djs_video_check_cron();
+check("Abgeschaltet: nichts geprueft, nichts angemeldet", [count($META), $GEPLANT], [0, []]);
+$GEFILTERT = [];
+
+$ANTWORT["body"] = "<html>Bitte anmelden</html>";
+djs_video_check_post(101);
+$alter = static fn(int $id): int => (int) round((time() - $GLOBALS["META"][$id]["_djs_video_checked"]) / DAY_IN_SECONDS);
+check("Keine Laufzeit bekommen: in zwei Tagen wieder an der Reihe", [djs_video_post_facts(101)["state"], isset(djs_video_post_facts(101)["thin"]), $alter(101)], ["ok", false, 12]);
+$ANTWORT["code"] = 503;
+djs_video_check_post(103);
+check("Gar keine Antwort: ebenso", [djs_video_post_facts(103)["state"], $alter(103)], ["unknown", 12]);
+$ANTWORT["code"] = 200;
+djs_video_store_post_facts(102, ["provider" => "zdf", "name" => "ZDF", "id" => "folge-102", "link" => djs_video_link("zdf", "folge-102"), "state" => "ok", "seconds" => 60]);
+djs_video_check_post(102);
+check("Laufzeit schon bekannt: bleibt, naechste Pruefung wie immer", [djs_video_post_facts(102)["seconds"], $alter(102)], [60, 0]);
+$META = [];
 
 /* ---------- Hinweis statt Player ---------- */
 

@@ -1,5 +1,15 @@
 ### Versionhistory
 
+#### Version 1.29.0:
+    1. Embedded videos: the background goes on every five minutes as long as posts are waiting for their
+       check. With 25 posts twice a day, a website with 800 videos needed more than two weeks until
+       every running time was known - and the evening programme of the media library drew from the
+       few that were. Tools > Check videos names the number that is left
+    2. Fixed: if a provider only said that a video exists, but gave no details (YouTube asking for a
+       sign-in, for example), the known running time was replaced by nothing. It stays now, and a
+       post whose running time is still missing is checked again after two days instead of two weeks
+    3. Tests: known details stay, the background goes on and stops (tests/video-facts.test.php)
+
 #### Version 1.28.0:
     1. Embedded videos: running time, channel or series, day of publication and - at ZDF, 3sat, ARTE
        and ARD - the day until which a video is available are read by the server and stored with the
