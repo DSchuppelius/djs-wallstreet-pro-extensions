@@ -311,6 +311,73 @@ add_action("init", static function () {
     wp_embed_register_handler("djs-ard", '~^https?://(?:www\.)?ardmediathek\.de/video/[^\s]+$~i', "ard_media_embed_handler");
 });
 
+/**
+ * Facebook-Video: seine Nummer aus einer Adresse (https://www.facebook.com/<Seite>/videos/<Nummer>/, .../watch/?v=<Nummer>,
+ * .../reel/<Nummer>), aus der des Players oder allein. Kurze Adressen (fb.watch, facebook.com/share/v/...) enthalten sie
+ * nicht: null.
+ */
+function facebook_media_parse($value) {
+    $value = trim(html_entity_decode((string) $value, ENT_QUOTES, "UTF-8"));
+    if (preg_match('~^\d{6,25}$~', $value)) {
+        return $value;
+    }
+    if (!preg_match('~^(?:https?:)?//(?:[a-z0-9-]+\.)?facebook\.com(/[^?#\s]*)(?:\?([^#\s]*))?~i', $value, $m)) {
+        return null;
+    }
+    parse_str($m[2] ?? "", $query);
+    if (preg_match('~^/plugins/video\.php$~i', $m[1])) {
+        $page = $query["href"] ?? "";
+        return is_string($page) && !str_contains($page, "/plugins/") ? facebook_media_parse($page) : null;
+    }
+    if (preg_match('~^/(?:watch(?:/live)?/?|video\.php)$~i', $m[1])) {
+        $id = $query["v"] ?? "";
+        return is_string($id) && preg_match('~^\d{6,25}$~', $id) ? $id : null;
+    }
+    return preg_match('~^/(?:[^/]+/videos/(?:[^/]+/)?|reel/)(\d{6,25})/?$~i', $m[1], $m) ? $m[1] : null;
+}
+
+// Der Player von Facebook ohne dessen Skript (SDK): Er nimmt die Breite, die er bekommt
+function facebook_media_html($id, $caption = "") {
+    $src = "https://www.facebook.com/plugins/video.php?show_text=false&href=" . rawurlencode("https://www.facebook.com/watch/?v=" . $id);
+    return '<figure class="wp-block-embed is-type-video is-provider-facebook wp-block-embed-facebook wp-embed-aspect-16-9 wp-has-aspect-ratio">
+                <div class="wp-block-embed__wrapper">
+                    <span class="embed-facebook" style="text-align:center; display: block;">
+                        <iframe loading="lazy" class="facebook-player" width="600" height="338" src="' . esc_url($src) . '" allow="encrypted-media; fullscreen; picture-in-picture" allowfullscreen="true" style="border:0;" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"></iframe>
+                    </span>
+                </div>
+                <figcaption>' . $caption . '</figcaption>
+            </figure>';
+}
+
+// [facebook url="https://www.facebook.com/<Seite>/videos/<Nummer>/" minutes="48"]Bildunterschrift[/facebook] oder
+// [facebook media_id="<Nummer>"]. minutes: Laufzeit, die Facebook niemandem verraet (video-facts.php); auf der Seite steht
+// sie nicht. Beitraege und Fotos von Facebook zeigt weiter Jetpack, wenn es sie anbietet.
+function facebook_media($atts, $content = null) {
+    $given = (array) $atts;
+    $atts  = shortcode_atts([
+        "media_id" => "",
+        "url"      => "",
+        "minutes"  => "",
+    ], $atts);
+
+    $id = facebook_media_parse($atts["url"] !== "" ? $atts["url"] : $atts["media_id"]);
+    if ($id === null) {
+        return function_exists("jetpack_facebook_shortcode_handler") ? (string) jetpack_facebook_shortcode_handler($given) : "<div>no content</div>";
+    }
+    return facebook_media_html($id, do_shortcode((string) $content));
+}
+
+function facebook_media_embed_handler($matches, $attr, $url, $rawattr) {
+    $id = facebook_media_parse($url);
+    return $id === null ? esc_url($url) : facebook_media_html($id);
+}
+// Jetpack setzt fuer dieselben Adressen einen leeren Platz, den erst das Skript von Facebook fuellt - ohne Zustimmung zu
+// Fremdskripten bleibt er leer. Deshalb vor dessen Erkennung (10) und nach dessen Kurzbefehl.
+add_action("init", static function () {
+    add_shortcode("facebook", "facebook_media");
+    wp_embed_register_handler("djs-facebook", '~^https?://(?:[a-z0-9-]+\.)?facebook\.com/(?:[^/\s]+/videos/(?:[^/\s]+/)?\d{6,25}|reel/\d{6,25}|(?:watch(?:/live)?/?|video\.php)\?(?:[^#\s]*&)?v=\d{6,25})(?:[/?&#][^\s]*)?$~i', "facebook_media_embed_handler", 5);
+}, 20);
+
 // [iframe src="https://..."]Bildunterschrift[/iframe] - nur Adressen mit http(s) oder auf der eigenen
 // Seite; alles andere (javascript:, data:, Anfuehrungszeichen fuer eigene Attribute) ergibt kein iframe.
 function iframe_media($atts, $content = null) {

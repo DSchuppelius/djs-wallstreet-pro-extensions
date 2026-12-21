@@ -23,6 +23,7 @@ defined('ABSPATH') or die('Hm, Are you ok?');
 //   ARD      https://www.ardmediathek.de/embed/<Kennung>  - 404 heisst: gibt es nicht mehr,
 //            423: die ARD sperrt die Einbettung dieser Sendung ("locked" - Verweis statt Player)
 //   YouTube  oEmbed-Abfrage 401/403/404 UND kein Vorschaubild mehr
+// Facebook untersagt automatische Abfragen (robots.txt): Dort fragt dieser Server nie, das Video gilt als vorhanden.
 // Jede andere Antwort (auch ein Netzfehler) gilt als "vorhanden" - lieber ein leerer Player als ein
 // laufendes Video, das faelschlich als geloescht gilt.
 //
@@ -52,10 +53,18 @@ function djs_video_source($src) {
     if (preg_match('~^(?:https?:)?//(?:www\.)?ardmediathek\.de/embed/([A-Za-z0-9_-]{20,400})(?:[?&#/]|$)~', $src, $m)) {
         return ["provider" => "ard", "name" => "ARD", "id" => $m[1], "link" => "https://www.ardmediathek.de/video/" . $m[1]];
     }
+    if (preg_match('~^(?:https?:)?//(?:www\.)?facebook\.com/plugins/video\.php\?~i', $src) && ($id = facebook_media_parse($src)) !== null) {
+        return ["provider" => "facebook", "name" => "Facebook", "id" => $id];
+    }
     return null;
 }
 
-/** Die iframe-Adresse, unter der ein Player gleich spielt; "" wenn er dafuer nichts kennt (ARD). */
+/** Darf dieser Server bei einem Anbieter nachfragen? */
+function djs_video_can_ask($provider) {
+    return $provider !== "" && $provider !== "facebook";
+}
+
+/** Die iframe-Adresse, unter der ein Player gleich spielt; "" wenn er dafuer nichts kennt (ARD) oder dann stumm bleibt (Facebook). */
 function djs_video_play_address($src) {
     [$name, $value] = match (djs_video_source($src)["provider"] ?? "") {
         "youtube"     => ["autoplay", "1"],
@@ -138,6 +147,9 @@ function djs_video_remote_state($provider, $id) {
 function djs_video_state($provider, $id) {
     static $checked = 0;
 
+    if (!djs_video_can_ask($provider)) {
+        return "ok";
+    }
     $key    = "djs_vid_" . md5($provider . ":" . $id);
     $cached = get_site_transient($key);
     if (in_array($cached, ["gone", "locked", "ok"], true)) {

@@ -195,6 +195,19 @@ check("[ak_spam_count] ohne Akismet", str_contains($out, "nonexistent") && str_c
 
 $_SERVER["HTTP_HOST"] = "example.test";
 $_SERVER["HTTP_USER_AGENT"] = "Mozilla/5.0 (X11; Linux x86_64)";
+// Facebook: Aus der Adresse kommt nur die Nummer in den Player, Beitraege bleiben bei Jetpack
+add_shortcode("facebook", "facebook_media");
+$out = render_post('[facebook url="https://www.facebook.com/seite/videos/3475300659370298/?x=&quot; onload=&quot;alert(1)" minutes="48&quot; onload=&quot;alert(1)"]Text <b onclick="alert(1)">fett</b>[/facebook]');
+assert_harmless("Facebook-Video", $out);
+$src = array_column(array_filter(attributes_of($out), static fn($a) => $a[0] === "iframe" && $a[1] === "src"), 2);
+check("Facebook-Video: Player mit der Nummer", $src === ["https://www.facebook.com/plugins/video.php?show_text=false&href=https%3A%2F%2Fwww.facebook.com%2Fwatch%2F%3Fv%3D3475300659370298"], $out);
+check("Facebook-Beitrag ohne Jetpack: nichts", str_contains(render_post('[facebook url="https://www.facebook.com/seite/posts/123456789"]'), "no content"));
+// erst hier, nicht schon beim Einlesen der Datei
+if ($failed >= 0) {
+    function jetpack_facebook_shortcode_handler($atts) { return "Jetpack: " . esc_url($atts["url"]); }
+}
+check("Facebook-Beitrag mit Jetpack: dessen Einbettung", str_contains(render_post('[facebook url="https://www.facebook.com/seite/posts/123456789"]'), "Jetpack: https://www.facebook.com/seite/posts/123456789"));
+
 $_COOKIE = [];
 Extensions_Plugin_Setup::$values = [
     "cookieconsent_enabled" => true,

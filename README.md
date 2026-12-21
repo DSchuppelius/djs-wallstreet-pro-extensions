@@ -6,7 +6,7 @@
 ## Developing
 
 -   **Contributors:** DSchuppelius
--   **Version:** 1.30.0
+-   **Version:** 1.31.0
 -   **Requires at least:** 5.3
 -   **Tested up to:** 6.0
 -   **Requires PHP:** 5.6
@@ -41,6 +41,17 @@ matches, the address is already in the field; no post changes by itself. Two sou
     website are considered
 
 `add_filter( 'djs_video_find_enabled', '__return_false' )` turns the search off.
+
+Videos at Facebook are embedded with the player of Facebook, without its script: paste the address
+(`facebook.com/<page>/videos/<number>/`, `/watch/?v=<number>`, `/reel/<number>`) in the editor, enter it under
+Tools > Check videos, or use the shortcode:
+
+    [facebook url="https://www.facebook.com/<page>/videos/<number>/" minutes="48"]Caption[/facebook]
+
+Facebook does not allow automatic queries. The server therefore never asks it anything: such a video always counts
+as available, and its running time is what `minutes` says. Short addresses (`fb.watch`, `facebook.com/share/`) do
+not contain the number of the video; open them and take the address of the page. Posts and photos of Facebook are
+left to Jetpack.
 
 The check also reads the running time, the channel or series, the day of publication and - except for
 YouTube - the day until which the video is available. A video past that day counts as gone, even if

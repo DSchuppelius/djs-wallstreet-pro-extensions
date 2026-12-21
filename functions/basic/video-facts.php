@@ -18,6 +18,7 @@ defined('ABSPATH') or die('Hm, Are you ok?');
 //   YouTube  Seite des Videos, Angaben des Players (videoDetails)
 //   ARTE     Angaben des Players (api.arte.tv)
 //   ARD      Angaben der Mediathek (api.ardmediathek.de)
+//   Facebook nichts, automatische Abfragen sind dort untersagt: Die Laufzeit steht im Kurzbefehl, [facebook minutes="48"]
 //
 // Abgefragt wird nie beim Aufruf einer Seite, sondern im Hintergrund (djs_video_check_cron), beim
 // Durchlauf in der Verwaltung und nach dem Speichern. Das Ergebnis steht am Beitrag:
@@ -37,7 +38,7 @@ const DJS_VIDEO_FACTS_AGE = 14 * DAY_IN_SECONDS;
 // Fehlt eine Laufzeit noch, weil der Anbieter nicht antwortete oder sie nicht herausgab, versucht es der Hintergrund frueher
 const DJS_VIDEO_RETRY_AGE = 2 * DAY_IN_SECONDS;
 // Aufbau der Angaben am Beitrag. Hoeher: Was aelter ist, prueft der Hintergrund einmal neu (djs_video_upgrade_facts)
-const DJS_VIDEO_FACTS_VERSION = 2;
+const DJS_VIDEO_FACTS_VERSION = 3;
 
 /* -------------------------------------------------------------------------
  *  Videos im Inhalt finden
@@ -79,6 +80,10 @@ function djs_video_address($url) {
         $id = str_starts_with($path, "/video/") ? ard_media_parse($url) : null;
         return $id === null ? null : ["provider" => "ard", "name" => "ARD", "id" => $id, "link" => "https://www.ardmediathek.de/video/" . $id];
     }
+    if (str_ends_with("." . $host, ".facebook.com")) {
+        $id = facebook_media_parse($url);
+        return $id === null ? null : ["provider" => "facebook", "name" => "Facebook", "id" => $id];
+    }
     return null;
 }
 
@@ -90,6 +95,7 @@ function djs_video_link($provider, $id) {
         "youtube" => "https://www.youtube.com/watch?v=" . rawurlencode($id),
         "arte"    => "https://www.arte.tv/" . str_replace("/", "/videos/", $id) . "/",
         "ard"     => "https://www.ardmediathek.de/video/" . rawurlencode($id),
+        "facebook" => "https://www.facebook.com/watch/?v=" . rawurlencode($id),
         default   => "",
     };
 }
@@ -110,19 +116,23 @@ function djs_video_other($url) {
 
 /**
  * Die Videos im gespeicherten Inhalt, in der Reihenfolge des Textes - ohne ihn auszugeben und ohne eine Adresse
- * abzurufen. Erkannt werden Einbettungsbloecke, Kurzbefehle ([zdf], [3sat], [arte], [ard], [youtube], [embed],
+ * abzurufen. Erkannt werden Einbettungsbloecke, Kurzbefehle ([zdf], [3sat], [arte], [ard], [youtube], [facebook], [embed],
  * [iframe]), iframes und Adressen, die allein in einer Zeile stehen.
  *
  * Je Video: provider, name, id, link (Seite beim Anbieter), at und length (Stelle der ganzen Einbettung im Text),
- * caption (ihre Bildunterschrift). Anbieter, die hier nicht geprueft werden, haben provider und id "".
+ * caption (ihre Bildunterschrift). Anbieter, die hier nicht geprueft werden, haben provider und id "". Bei Facebook dazu
+ * seconds: die Laufzeit aus dem Kurzbefehl, 0 ohne Angabe.
  */
 function djs_video_find($content) {
     $content = (string) $content;
     $found   = [];
-    $add     = static function (array $match, $url, $caption = "") use (&$found) {
+    $add     = static function (array $match, $url, $caption = "", $minutes = 0) use (&$found) {
         $video = djs_video_address($url) ?? djs_video_other($url);
         if ($video !== null) {
             $video += ["link" => djs_video_link($video["provider"], $video["id"])];
+            if ($video["provider"] === "facebook") {
+                $video["seconds"] = min(DAY_IN_SECONDS, max(0, (int) $minutes) * MINUTE_IN_SECONDS);
+            }
             $found[] = $video + ["at" => $match[1], "length" => strlen($match[0]), "caption" => trim((string) $caption)];
         }
     };
@@ -134,7 +144,7 @@ function djs_video_find($content) {
         $add($m[0], is_array($data) ? (string) ($data["url"] ?? "") : "", preg_match('~<figcaption[^>]*>(.*?)</figcaption>~s', $m[2][0], $c) ? $c[1] : "");
     }
     // Kurzbefehle, allein in ihrem Block oder im Text
-    $tag = '\[(zdf|3sat|arte|ard|youtube|embed|iframe)\b([^\]]*)\](?:((?:(?!\[/?\2\b).)*)\[/\2\])?';
+    $tag = '\[(zdf|3sat|arte|ard|youtube|facebook|embed|iframe)\b([^\]]*)\](?:((?:(?!\[/?\2\b).)*)\[/\2\])?';
     foreach (['~(<!-- wp:shortcode -->\s*)' . $tag . '\s*<!-- /wp:shortcode -->~s', '~()' . $tag . '~s'] as $pattern) {
         preg_match_all($pattern, $content, $codes, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
         foreach ($codes as $m) {
@@ -153,10 +163,11 @@ function djs_video_find($content) {
                     "arte"        => "https://www.arte.tv/" . ($atts["lang"] ?? "de") . "/videos/" . $value . "/",
                     "ard"         => "https://www.ardmediathek.de/video/" . $value,
                     "youtube"     => "https://www.youtube.com/watch?v=" . $value,
+                    "facebook"    => "https://www.facebook.com/watch/?v=" . $value,
                     default       => "",
                 };
             }
-            $add($m[0], ltrim($value, "="), $text);
+            $add($m[0], ltrim($value, "="), $text, $atts["minutes"] ?? 0);
         }
     }
     preg_match_all('~<iframe\b[^>]*?\s(?:data-)?src\s*=\s*(["\'])(.*?)\1[^>]*>.*?</iframe>~is', $content, $frames, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
@@ -184,10 +195,10 @@ function djs_video_find($content) {
 
 /**
  * Ersetzt ein Video im Inhalt durch ein anderes; die Bildunterschrift bleibt. $url: Adresse des neuen Videos
- * bei einem bekannten Anbieter. Liefert den neuen Inhalt - oder null, wenn das alte Video nicht darin steht oder die
- * Adresse keins ist.
+ * bei einem bekannten Anbieter. $minutes: seine Laufzeit, wenn der Anbieter sie nicht verraet (Facebook). Liefert den
+ * neuen Inhalt - oder null, wenn das alte Video nicht darin steht oder die Adresse keins ist.
  */
-function djs_video_replace($content, $provider, $id, $url) {
+function djs_video_replace($content, $provider, $id, $url, $minutes = 0) {
     $new   = djs_video_address($url);
     $hits  = array_filter(djs_video_find($content), static fn(array $video): bool => $video["provider"] === $provider && $video["id"] === $id);
     if ($new === null || !$hits || $provider === "") {
@@ -209,7 +220,8 @@ function djs_video_replace($content, $provider, $id, $url) {
                     . ($caption !== "" ? '<figcaption class="wp-element-caption">' . $caption . "</figcaption>" : "") . "</figure>\n<!-- /wp:embed -->"
                 : "\n" . $link . "\n" . ($caption !== "" ? "\n" . $caption . "\n" : "");
         } else {
-            $code   = "[" . $new["provider"] . ' url="' . $link . '"]' . ($caption !== "" ? $caption . "[/" . $new["provider"] . "]" : "");
+            $length = $new["provider"] === "facebook" && (int) $minutes > 0 ? ' minutes="' . (int) $minutes . '"' : "";
+            $code   = "[" . $new["provider"] . ' url="' . $link . '"' . $length . "]" . ($caption !== "" ? $caption . "[/" . $new["provider"] . "]" : "");
             $markup = $blocks && !$inside ? "<!-- wp:shortcode -->\n" . $code . "\n<!-- /wp:shortcode -->" : $code;
         }
         $content = substr_replace($content, $markup, $video["at"], $video["length"]);
@@ -398,6 +410,10 @@ function djs_video_remote_facts($provider, $id) {
  * Anbieter. Nur im Hintergrund und in der Verwaltung aufrufen: Die Abfrage dauert bis zu einige Sekunden.
  */
 function djs_video_facts($provider, $id, $fresh = false) {
+    $empty = ["seconds" => 0, "title" => "", "source" => "", "published" => "", "until" => "", "text" => ""];
+    if (!djs_video_can_ask($provider)) {
+        return ["state" => $provider === "" ? "unknown" : "ok"] + $empty;
+    }
     $key    = "djs_vfx_" . md5($provider . ":" . $id);
     $cached = $fresh ? null : get_site_transient($key);
     if (is_array($cached)) {
@@ -409,7 +425,7 @@ function djs_video_facts($provider, $id, $fresh = false) {
         $state = "locked";
     }
     unset($remote["locked"]);
-    $facts = ["state" => $state] + $remote + ["seconds" => 0, "title" => "", "source" => "", "published" => "", "until" => "", "text" => ""];
+    $facts = ["state" => $state] + $remote + $empty;
     if ($state === "ok" && !$remote) {
         $facts["thin"] = true;
     } elseif ($state !== "unknown") {
@@ -517,7 +533,8 @@ function djs_video_check_post($post_id, $fresh = true) {
         if (array_filter($parts, $same)) {
             continue;
         }
-        $facts = $base + ($video["provider"] === "" ? ["state" => "unknown"] : djs_video_facts($video["provider"], $video["id"], $fresh));
+        // Was der Kurzbefehl selbst nennt (Laufzeit bei Facebook)
+        $facts = $base + array_intersect_key($video, ["seconds" => 1]) + ($video["provider"] === "" ? ["state" => "unknown"] : djs_video_facts($video["provider"], $video["id"], $fresh));
         $facts = djs_video_merge_facts($facts, array_values(array_filter($known, $same))[0] ?? []);
         $open  = $facts["state"] === "unknown" || (!empty($facts["thin"]) && $facts["state"] === "ok");
         $retry = $retry || ($open && $video["provider"] !== "" && empty($facts["seconds"]));
@@ -537,19 +554,27 @@ function djs_video_check_post($post_id, $fresh = true) {
 }
 add_action("djs_video_check_post", "djs_video_check_post");
 
+/**
+ * Woran sich die Videos eines Beitrags erkennen lassen, jedes einmal: im Inhalt (djs_video_find) und in den Angaben am
+ * Beitrag (djs_video_parts) dieselben. Bei Facebook mit der eingetragenen Laufzeit - aendert sie sich, aendern sich die Angaben.
+ */
+function djs_video_keys(array $videos) {
+    return array_values(array_unique(array_map(static fn(array $video): string => $video["provider"] . ":" . $video["id"] . " " . $video["link"]
+        . ($video["provider"] === "facebook" ? " " . (int) ($video["seconds"] ?? 0) : ""), $videos)));
+}
+
 // Nach dem Speichern: Stehen andere Videos im Beitrag, holt der Hintergrund gleich danach die neuen Angaben. Die alten
 // gelten so lange weiter - ausser das Video, das fuer den Beitrag steht, ist nicht mehr dabei.
 add_action("wp_after_insert_post", static function ($post_id, $post) {
     if (!$post instanceof WP_Post || $post->post_status !== "publish" || wp_is_post_revision($post) || !in_array($post->post_type, djs_video_post_types(), true)) {
         return;
     }
-    $key    = static fn(array $video): string => $video["provider"] . ":" . $video["id"] . " " . $video["link"];
-    $videos = array_values(array_unique(array_map($key, djs_video_find($post->post_content))));
+    $videos = djs_video_keys(djs_video_find($post->post_content));
     $known  = djs_video_post_facts($post->ID);
-    if ($videos === array_map($key, djs_video_parts($known))) {
+    if ($videos === djs_video_keys(djs_video_parts($known))) {
         return;
     }
-    if ($known && !in_array($key($known), $videos, true)) {
+    if ($known && !in_array(djs_video_keys([$known])[0], $videos, true)) {
         djs_video_store_post_facts($post->ID, []);
     }
     if ($videos && !wp_next_scheduled("djs_video_check_post", [$post->ID])) {
@@ -619,8 +644,8 @@ function djs_video_catch_up() {
 }
 
 /**
- * Einmal nach dem Update: Beitraege mit mehreren Videos, deren Angaben nur das erste kennen, gelten als nie geprueft und
- * kommen damit als naechste an die Reihe.
+ * Einmal nach dem Update: Beitraege, deren Angaben nicht zu ihren Videos passen - bis 1.29 kannten sie nur das erste, bis
+ * 1.30 keines von Facebook -, gelten als nie geprueft und kommen damit als naechste an die Reihe.
  */
 function djs_video_upgrade_facts() {
     if ((int) get_option("djs_video_facts_version") >= DJS_VIDEO_FACTS_VERSION) {
@@ -630,7 +655,7 @@ function djs_video_upgrade_facts() {
         _prime_post_caches($ids, false, true);
         foreach ($ids as $id) {
             $facts = djs_video_post_facts($id);
-            if ($facts && empty($facts["parts"]) && count(array_unique(array_column(djs_video_find(get_post($id)->post_content), "link"))) > 1) {
+            if ($facts && djs_video_keys(djs_video_find(get_post($id)->post_content)) !== djs_video_keys(djs_video_parts($facts))) {
                 delete_post_meta($id, "_djs_video_checked");
             }
         }
