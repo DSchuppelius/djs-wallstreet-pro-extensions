@@ -1,5 +1,19 @@
 ### Versionhistory
 
+#### Version 1.32.0:
+    1. Videos at Facebook that may not be embedded: instead of a player that only shows an error, visitors
+       get the notice "Video only available at Facebook" with a link, as for ARD. They do not have to agree
+       to external content for it. Shortcode: [facebook url="..." minutes="52" locked="1"]
+    2. Tools > Check videos has a new list "At Facebook" with all videos there. Running time and "does not
+       allow embedding" can be entered for videos that are already in a post, until now only when an
+       address was replaced
+    3. Fixed: in an embed block, a player of ZDF, 3sat, ARTE, ARD or Facebook brought its own frame along: one
+       figure inside the other, with an empty caption and too much space below. The block keeps its frame,
+       alignment and caption. Shortcodes without a caption no longer print an empty one either
+    4. Fixed: the short text of a video ended after a date or an abbreviation ("On 6.", "Prof."), and a list
+       of addresses left only its dashes. Texts already stored are renewed with the next check of the video
+    5. Tests: locked videos, frames, short texts (tests/video-facts.test.php, tests/shortcodes.test.php)
+
 #### Version 1.31.0:
     1. Videos at Facebook can be embedded: by pasting the address in the editor, with the shortcode
        [facebook url="..." minutes="48"] or under Tools > Check videos, where they take the place of a

@@ -201,6 +201,10 @@ $out = render_post('[facebook url="https://www.facebook.com/seite/videos/3475300
 assert_harmless("Facebook-Video", $out);
 $src = array_column(array_filter(attributes_of($out), static fn($a) => $a[0] === "iframe" && $a[1] === "src"), 2);
 check("Facebook-Video: Player mit der Nummer", $src === ["https://www.facebook.com/plugins/video.php?show_text=false&href=https%3A%2F%2Fwww.facebook.com%2Fwatch%2F%3Fv%3D3475300659370298"], $out);
+$out = render_post('[facebook media_id="3475300659370298" locked="1&quot; onload=&quot;alert(1)"]');
+assert_harmless("Facebook-Video, gesperrt", $out);
+check("Facebook-Video, gesperrt: am iframe vermerkt", array_column(array_filter(attributes_of($out), static fn($a) => $a[1] === "data-djs-locked"), 2) === ["1"], $out);
+check("[iframe] ohne Bildunterschrift: keine leere", !str_contains(render_post('[iframe src="https://www.example.org/embed"][/iframe]'), "figcaption"));
 check("Facebook-Beitrag ohne Jetpack: nichts", str_contains(render_post('[facebook url="https://www.facebook.com/seite/posts/123456789"]'), "no content"));
 // erst hier, nicht schon beim Einlesen der Datei
 if ($failed >= 0) {

@@ -1492,3 +1492,31 @@ msgstr ""
 #: functions/basic/video-admin.php:413
 msgid "Videos at Facebook can be inserted as well. Facebook does not allow automatic queries: whether such a video still exists and how long it is only you can see."
 msgstr ""
+
+#: functions/basic/video-admin.php:281
+msgid "Facebook does not allow embedding: show a link instead of the player"
+msgstr ""
+
+#. translators: %s: number of minutes
+#: functions/basic/video-admin.php:360
+msgid "no running time"
+msgstr ""
+
+#. translators: %d: number of videos
+#: functions/basic/video-admin.php:453
+#, php-format
+msgid "Details saved: %d"
+msgstr ""
+
+#: functions/basic/video-admin.php:489
+msgid "At Facebook"
+msgstr ""
+
+#. translators: %d: number of weeks
+#: functions/basic/video-admin.php:524
+msgid "Please look at these videos yourself now and then and enter what Facebook does not tell. If the player on your page says that the video cannot be embedded, tick the box: visitors then get a link to Facebook, without having to agree to external content first."
+msgstr ""
+
+#: functions/basic/video-admin.php:531
+msgid "Save"
+msgstr ""
