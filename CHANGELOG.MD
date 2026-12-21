@@ -1,5 +1,27 @@
 ### Versionhistory
 
+#### Version 1.30.0:
+    1. Embedded videos: for a video that no longer exists or ends within four weeks, the background
+       searches once a week for a new upload of the same programme. Tools > Check videos lists the
+       suggestions under "New address found": title, broadcaster, running time and deadline, up to
+       three per video, all of them checked at the provider. If the title clearly matches, the address
+       is already in the field. "None of them fits" keeps a suggestion away for good. No post changes by
+       itself
+    2. The search covers the media libraries of ARD, ZDF, 3sat and ARTE (directory: MediathekViewWeb) and,
+       with a key of your own for the YouTube Data API, the YouTube channels from which a video is
+       already shown on the website. The key is entered on the same page or set as DJS_YOUTUBE_API_KEY
+       in wp-config.php
+    3. Posts with several videos: the facts now cover every one of them ("parts"), so far only the first.
+       The deadline is that of the video that ends next, a part that is gone gets its notice even if the
+       first one still runs. After the update these posts are checked once more in the background
+    4. Allowing external content no longer reloads the page: the players appear in the place of the
+       notices. A press on the button of a preview image therefore starts the video as well - after a
+       reload the browser did not let it play by itself. Other scripts can join in with the event
+       "djs-cookie-consent"
+    5. Tools > Check videos can be used on a phone: the rows are stacked instead of running off the screen
+    6. Tests: comparing titles, ranking and checking the finds (tests/video-finds.test.php), several
+       videos in a post (tests/video-facts.test.php), consent without a reload (tests/shortcodes.test.php)
+
 #### Version 1.29.0:
     1. Embedded videos: the background goes on every five minutes as long as posts are waiting for their
        check. With 25 posts twice a day, a website with 800 videos needed more than two weeks until

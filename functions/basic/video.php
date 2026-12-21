@@ -55,6 +55,17 @@ function djs_video_source($src) {
     return null;
 }
 
+/** Die iframe-Adresse, unter der ein Player gleich spielt; "" wenn er dafuer nichts kennt (ARD). */
+function djs_video_play_address($src) {
+    [$name, $value] = match (djs_video_source($src)["provider"] ?? "") {
+        "youtube"     => ["autoplay", "1"],
+        "zdf", "3sat" => ["autoPlay", "true"],
+        "arte"        => ["autoplay", "true"],
+        default       => ["", ""],
+    };
+    return $name === "" ? "" : add_query_arg($name, $value, html_entity_decode((string) $src, ENT_QUOTES, "UTF-8"));
+}
+
 /** HTTP-Status einer Abfrage ohne Weiterleitung - 0 bei einem Netzfehler. */
 function djs_video_http_status($url) {
     $response = wp_safe_remote_head($url, [
@@ -229,17 +240,18 @@ function djs_video_gone_html(array $video, $src) {
 /**
  * Liefert der Anbieter keinen Player, laesst WordPress die nackte Adresse stehen - als blossen Text in der Einbettung, im
  * Absatz oder als Link, der nur sich selbst nennt. Ist das Video weg, tritt an ihre Stelle derselbe Hinweis wie beim Player;
- * laeuft es noch (der Anbieter war nur gerade nicht zu erreichen), fuehrt ein Link dorthin. $known: djs_video_post_facts().
+ * laeuft es noch (der Anbieter war nur gerade nicht zu erreichen), fuehrt ein Link dorthin. $parts: djs_video_parts().
  */
-function djs_video_bare_links($content, array $known) {
+function djs_video_bare_links($content, array $parts) {
     $address = 'https?://[^\s<>"]+';
     $link    = '<a\s[^>]*?href="[^"]+"[^>]*>\s*(?<link>' . $address . ')\s*</a>';
     $out     = preg_replace_callback(
         '~(?<open><(?<tag>p|div|figure)(?:\s[^>]*)?>\s*)(?:(?<text>' . $address . ')|' . $link . ')(?<close>\s*</\k<tag>>)~i',
-        static function ($match) use ($known) {
+        static function ($match) use ($parts) {
             $src   = html_entity_decode(($match["text"] ?? "") !== "" ? $match["text"] : $match["link"], ENT_QUOTES | ENT_HTML5, "UTF-8");
             $video = djs_video_address($src);
-            if (!$video || $video["provider"] !== $known["provider"] || $video["id"] !== $known["id"]) {
+            $known = $video ? djs_video_part_of($parts, $video) : null;
+            if (!$known) {
                 return $match[0];
             }
             if ($known["state"] === "gone") {
@@ -261,6 +273,16 @@ function djs_video_bare_links($content, array $known) {
     return $out === null ? $content : $out;
 }
 
+/** Was die Angaben eines Beitrags ueber eines seiner Videos wissen; null ohne Angabe. */
+function djs_video_part_of(array $parts, array $video) {
+    foreach ($parts as $facts) {
+        if ($facts["provider"] === $video["provider"] && $facts["id"] === $video["id"]) {
+            return $facts;
+        }
+    }
+    return null;
+}
+
 /**
  * Ersetzt die Player geloeschter Videos im Inhalt. Laeuft vor dem Einwilligungs-Hinweis (15).
  * Nebenbei merkt sich der Beitrag, welche seiner Videos fehlen (Uebersicht im Backend,
@@ -271,7 +293,7 @@ function djs_video_gone_filter($content) {
         return $content;
     }
     // Was am Beitrag steht, weiss mehr als die Abfrage hier: auch, dass die Frist eines Videos vorbei ist
-    $known = djs_video_post_facts((int) get_the_ID());
+    $known = djs_video_parts(djs_video_post_facts((int) get_the_ID()));
     if (stripos($content, "<iframe") === false) {
         return $known ? djs_video_bare_links($content, $known) : $content;
     }
@@ -289,7 +311,7 @@ function djs_video_gone_filter($content) {
         }
         $seen++;
         $video += ["link" => djs_video_link($video["provider"], $video["id"])];
-        $over   = $known && $known["state"] === "gone" && $known["provider"] === $video["provider"] && $known["id"] === $video["id"];
+        $over   = (djs_video_part_of($known, $video)["state"] ?? "") === "gone";
         $state  = $over ? "gone" : djs_video_state($video["provider"], $video["id"]);
         if ($state === "gone" || $state === "locked") {
             $issues[] = ["state" => $state, "name" => $video["name"], "id" => $video["id"]];

@@ -120,7 +120,7 @@ function attributes_of(string $html): array {
 // Keine Ereignis-Attribute (ausser dem Knopf des Hinweises) und kein javascript:
 function assert_harmless(string $name, string $html): void {
     foreach (attributes_of($html) as [$tag, $attr, $value]) {
-        if (str_starts_with($attr, "on") && $value !== "allowCookieConsent();") {
+        if (str_starts_with($attr, "on") && $value !== "allowCookieConsent(this);") {
             check("$name: kein $attr", false, "<$tag $attr=\"$value\"> in: $html");
             return;
         }
@@ -218,6 +218,14 @@ $actions = array_column(array_filter(attributes_of($out), static fn($a) => $a[0]
 check("Hinweis: Formularadresse ohne Anfuehrungszeichen", $actions === ["https://example.test/seite/onmouseover=alert(1)"], implode(" | ", $actions));
 $waiting = array_column(array_filter(attributes_of($out), static fn($a) => $a[0] === "iframe" && in_array($a[1], ["src", "data-src"], true)), 2, 1);
 check("Hinweis: iframe wartet auf Zustimmung", !isset($waiting["src"]) && str_starts_with($waiting["data-src"] ?? "", "https://evil.example/e/"), $out);
+
+// Nach der Zustimmung setzt cookie.js den Player ohne Neuladen ein: Der Hinweis steht direkt vor seinem iframe, dessen
+// eigene Rechte sind gemerkt - bis dahin hat es keine
+$out = iframe_cookie_lazy_load('<p><iframe src="https://www.example.org/a" sandbox="allow-scripts allow-same-origin"></iframe><iframe src="https://www.example.org/b"></iframe></p>');
+check("Hinweis und iframe stehen beieinander", preg_match_all('~<div data-djs-consent="">~', $out) === 2 && preg_match_all('~</div>\s*<iframe ~', $out) === 2, $out);
+$rights = array_column(array_filter(attributes_of($out), static fn($a) => $a[0] === "iframe" && $a[1] === "data-sandbox"), 2);
+$locked = array_column(array_filter(attributes_of($out), static fn($a) => $a[0] === "iframe" && $a[1] === "sandbox"), 2);
+check("Rechte des iframes gemerkt, bis dahin keine", $rights === ["allow-scripts allow-same-origin"] && $locked === ["", ""], $out);
 
 // Mit Zustimmung bleibt der Inhalt unberuehrt
 $_COOKIE["cookieconsent_estatus"] = "allow";

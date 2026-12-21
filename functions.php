@@ -30,6 +30,7 @@ if (defined('DJS_CORE_PLUGIN_CLASSES_PATH') && file_exists(DJS_CORE_PLUGIN_CLASS
     require_once DJS_EXTENSIONS_PLUGIN_FUNCTIONS_PATH . "basic/iframe.php";
     require_once DJS_EXTENSIONS_PLUGIN_FUNCTIONS_PATH . "basic/video.php";
     require_once DJS_EXTENSIONS_PLUGIN_FUNCTIONS_PATH . "basic/video-facts.php";
+    require_once DJS_EXTENSIONS_PLUGIN_FUNCTIONS_PATH . "basic/video-finds.php";
     require_once DJS_EXTENSIONS_PLUGIN_FUNCTIONS_PATH . "basic/video-preview.php";
     require_once DJS_EXTENSIONS_PLUGIN_FUNCTIONS_PATH . "basic/video-admin.php";
     require_once DJS_EXTENSIONS_PLUGIN_FUNCTIONS_PATH . "basic/jscript.php";

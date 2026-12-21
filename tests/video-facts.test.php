@@ -69,8 +69,11 @@ function delete_post_meta($id, $key) { global $META; unset($META[$id][$key]); re
 
 // Der Anbieter: Statuscode und Seite, die er herausgibt
 $ANTWORT = ["code" => 200, "body" => ""];
-function wp_safe_remote_get($url, $args = []) { global $ANTWORT; return $ANTWORT; }
-function wp_safe_remote_head($url, $args = []) { global $ANTWORT; return $ANTWORT; }
+// je Stueck der Adresse eine eigene Antwort, sonst die allgemeine
+$JE = [];
+function antwort($url) { global $ANTWORT, $JE; foreach ($JE as $part => $answer) { if (str_contains($url, $part)) { return $answer; } } return $ANTWORT; }
+function wp_safe_remote_get($url, $args = []) { return antwort($url); }
+function wp_safe_remote_head($url, $args = []) { return antwort($url); }
 function is_wp_error($thing) { return false; }
 function wp_remote_retrieve_response_code($response) { return $response["code"]; }
 function wp_remote_retrieve_body($response) { return $response["body"]; }
@@ -82,7 +85,14 @@ $GEPLANT = [];
 function wp_next_scheduled($hook) { global $GEPLANT; return $GEPLANT[$hook] ?? false; }
 function wp_schedule_single_event($time, $hook) { global $GEPLANT; $GEPLANT[$hook] = $time; return true; }
 function djs_video_content_sql() { return "1=1"; }
-function djs_video_store_issues($id, $issues, $preview = "") {}
+function djs_video_post_types() { return ["post"]; }
+function djs_video_scan_ids($offset, $limit) { global $OFFEN; return array_slice($OFFEN, $offset, $limit); }
+function _prime_post_caches($ids, $terms = true, $meta = true) {}
+$OPTION = [];
+function get_option($name, $default = false) { global $OPTION; return $OPTION[$name] ?? $default; }
+function update_option($name, $value, $autoload = null) { global $OPTION; $OPTION[$name] = $value; return true; }
+$FEHLT = [];
+function djs_video_store_issues($id, $issues, $preview = "") { global $FEHLT; $FEHLT[$id] = array_column($issues, "id"); }
 $OFFEN = [];
 $wpdb = new class {
     public $posts = "wp_posts";
@@ -183,8 +193,8 @@ $dreisat = '<div data-zdfplayer-id="folge-102" data-zdfplayer-fsk="none" data-zd
 check("3sat", array_intersect_key(djs_video_parse_3sat($dreisat, "folge-102"), ["seconds" => 1, "title" => 1, "until" => 1]), ["seconds" => 3540, "title" => "Ein Abend", "until" => "2027-02-03"]);
 check("3sat: die Seite zeigt ein anderes Video", djs_video_parse_3sat($dreisat, "folge-999"), []);
 
-$youtube = static fn(string $status, string $extra = ""): string => '{"playabilityStatus":{"status":"' . $status . '","playableInEmbed":true},"videoDetails":{"videoId":"x","title":"Ein \"Titel\" \u00e4","lengthSeconds":"3139","shortDescription":"Erster Satz.\nZweiter Satz. #tag"' . $extra . '},"microformat":{"publishDate":"2022-04-07T08:00:02-07:00","ownerChannelName":"Dokus \u0026 Mehr"}}';
-check("YouTube", djs_video_parse_youtube($youtube("OK")), ["seconds" => 3139, "title" => "Ein \"Titel\" ä", "source" => "Dokus & Mehr", "published" => "2022-04-07", "until" => "", "text" => "Erster Satz. Zweiter Satz.", "locked" => false]);
+$youtube = static fn(string $status, string $extra = ""): string => '{"playabilityStatus":{"status":"' . $status . '","playableInEmbed":true},"videoDetails":{"videoId":"x","title":"Ein \"Titel\" \u00e4","lengthSeconds":"3139","channelId":"UCabcdefghijklmnopqrstuv","shortDescription":"Erster Satz.\nZweiter Satz. #tag"' . $extra . '},"microformat":{"publishDate":"2022-04-07T08:00:02-07:00","ownerChannelName":"Dokus \u0026 Mehr"}}';
+check("YouTube", djs_video_parse_youtube($youtube("OK")), ["seconds" => 3139, "title" => "Ein \"Titel\" ä", "source" => "Dokus & Mehr", "channel" => "UCabcdefghijklmnopqrstuv", "published" => "2022-04-07", "until" => "", "text" => "Erster Satz. Zweiter Satz.", "locked" => false]);
 check("YouTube verlangt eine Anmeldung", djs_video_parse_youtube($youtube("LOGIN_REQUIRED")), []);
 check("YouTube: eine Uebertragung hat keine Laufzeit", djs_video_parse_youtube($youtube("OK", ',"isLive":true'))["seconds"], 0);
 check("YouTube: Einbettung gesperrt", djs_video_parse_youtube(str_replace('"playableInEmbed":true', '"playableInEmbed":false', $youtube("OK")))["locked"], true);
@@ -254,6 +264,50 @@ djs_video_check_post(102);
 check("Laufzeit schon bekannt: bleibt, naechste Pruefung wie immer", [djs_video_post_facts(102)["seconds"], $alter(102)], [60, 0]);
 $META = [];
 
+/* ---------- Mehrteiler ---------- */
+
+$folge = static fn(int $minuten, string $frist = ""): array => ["code" => 200, "body" => '<script type="application/ld+json">{"@type":"VideoObject","name":"Teil","duration":"PT' . $minuten . 'M"' . ($frist !== "" ? ',"expires":"' . $frist . '"' : "") . "}</script>"];
+$morgen = gmdate("Y-m-d", time() + 2 * 86400);
+$INHALT[500] = "https://www.zdf.de/teil-101\n\nhttps://www.zdf.de/teil-102\n\nhttps://www.zdf.de/teil-103\n\nhttps://www.zdf.de/teil-101";
+$JE = ["teil-101" => $folge(44, $morgen), "teil-102" => $folge(45), "teil-103" => $folge(43)];
+djs_video_check_post(500);
+$mehrere = djs_video_post_facts(500);
+check("Jeder Teil hat seine Laufzeit, doppelte zaehlen einmal", [array_column($mehrere["parts"], "seconds"), array_column($mehrere["parts"], "id")], [[2640, 2700, 2580], ["teil-101", "teil-102", "teil-103"]]);
+check("Fuer den Beitrag steht der erste", [$mehrere["id"], $mehrere["seconds"], get_post_meta(500, "_djs_video_until")], ["teil-101", 2640, $morgen]);
+$JE["teil-101"] = ["code" => 404, "body" => ""];
+djs_video_check_post(500);
+$mehrere = djs_video_post_facts(500);
+check("Ist der erste weg, steht der naechste dafuer", [$mehrere["id"], $mehrere["state"], array_column($mehrere["parts"], "state"), $FEHLT[500], get_post_meta(500, "_djs_video_until")], ["teil-102", "ok", ["gone", "ok", "ok"], ["teil-101"], ""]);
+$JE["teil-102"] = ["code" => 503, "body" => ""];
+djs_video_check_post(500);
+check("Ein Teil ohne Antwort behaelt seine Laufzeit", array_column(djs_video_post_facts(500)["parts"], "seconds"), [0, 2700, 2580]);
+$gestern = gmdate("Y-m-d", time() - 86400);
+$teil = static fn(string $id, string $until): array => ["provider" => "zdf", "name" => "ZDF", "id" => $id, "link" => "https://www.zdf.de/" . $id, "state" => "ok", "seconds" => 60, "until" => $until];
+djs_video_store_post_facts(501, djs_video_join_parts([$teil("a-100", $gestern), $teil("b-100", $morgen), $teil("c-100", "")]));
+check("Endet die Frist des ersten, bleiben die uebrigen", [djs_video_post_facts(501)["id"], djs_video_post_facts(501)["state"]], ["b-100", "ok"]);
+djs_video_store_post_facts(501, djs_video_join_parts([["state" => "gone"] + $teil("a-100", $gestern), $teil("b-100", $morgen), $teil("c-100", "")]));
+check("Gemerkt ist die naechste Frist, nicht die vergangene", get_post_meta(501, "_djs_video_until"), $morgen);
+$INHALT[502] = "https://www.zdf.de/teil-103";
+djs_video_check_post(502);
+check("Ein einzelnes Video: Aufbau wie bisher", isset(djs_video_post_facts(502)["parts"]), false);
+
+// Update: Beitraege mit mehreren Videos, deren Angaben nur das erste kennen, kommen einmal wieder an die Reihe
+$META = [];
+$OPTION = [];
+$OFFEN = [500, 502];
+foreach ($OFFEN as $id) {
+    djs_video_store_post_facts($id, $teil("teil-103", ""));
+    update_post_meta($id, "_djs_video_checked", time());
+}
+djs_video_upgrade_facts();
+check("Update: nur der Mehrteiler ist wieder offen", [isset($META[500]["_djs_video_checked"]), isset($META[502]["_djs_video_checked"]), $OPTION["djs_video_facts_version"]], [false, true, DJS_VIDEO_FACTS_VERSION]);
+djs_video_check_post(500);
+$META[500]["_djs_video_facts"] = '{"state":"ok","id":"x","seconds":1}';
+djs_video_upgrade_facts();
+check("... und nur einmal", isset($META[500]["_djs_video_checked"]), true);
+$JE = [];
+$META = [];
+
 /* ---------- Hinweis statt Player ---------- */
 
 djs_video_store_post_facts(1, ["state" => "gone"] + $angaben);
@@ -277,6 +331,10 @@ check("Verschwunden, Adresse als Text: Hinweis in der Einbettung", [substr_count
 check("Absatz nur aus der Adresse", str_starts_with(djs_video_gone_filter("<p>https://www.zdf.de/folge-100</p>"), '<div class="djs-video-gone"'), true);
 $text = '<p>Siehe https://www.zdf.de/folge-100 und <b>hier</b></p><p>https://www.zdf.de/folge-200</p><p><a href="https://example.org/">https://www.zdf.de/folge-200</a></p>';
 check("Adresse im Satz und andere Videos bleiben", djs_video_gone_filter($text), $text);
+
+djs_video_store_post_facts(1, djs_video_join_parts([$teil("folge-100", ""), ["state" => "gone"] + $teil("folge-200", "")]));
+$html = djs_video_gone_filter("<p>https://www.zdf.de/folge-100</p><p>https://www.zdf.de/folge-200</p>");
+check("Fehlt der zweite Teil, steht der Hinweis nur dort", [substr_count($html, 'class="djs-video-gone"'), str_contains($html, "https://www.zdf.de/folge-100"), str_contains($html, "https://www.zdf.de/folge-200")], [1, true, false]);
 
 echo $fehler ? "$fehler von $pruefungen Pruefungen fehlgeschlagen\n" : "$pruefungen Pruefungen bestanden\n";
 exit($fehler ? 1 : 0);

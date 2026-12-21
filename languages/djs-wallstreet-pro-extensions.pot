@@ -1380,3 +1380,98 @@ msgid "%s post is waiting for its check. The background goes on every few minute
 msgid_plural "%s posts are waiting for their check. The background goes on every few minutes until all are done."
 msgstr[0] ""
 msgstr[1] ""
+
+#. translators: %s: number of minutes
+#: functions/basic/video-admin.php:230
+#, php-format
+msgid "%s min"
+msgstr ""
+
+#. translators: %s: date
+#: functions/basic/video-admin.php:233
+msgid "only a link, embedding is not allowed"
+msgstr ""
+
+#: functions/basic/video-admin.php:238
+msgid "Use this address"
+msgstr ""
+
+#: functions/basic/video-admin.php:242
+msgid "None of them fits"
+msgstr ""
+
+#: functions/basic/video-admin.php:335
+msgid "Search at YouTube"
+msgstr ""
+
+#: functions/basic/video-admin.php:336
+msgid "New addresses are searched for in the media libraries of ARD, ZDF, 3sat and ARTE (directory: MediathekViewWeb). Broadcasters also upload many documentaries to YouTube again, ARTE above all. YouTube only answers such a search with an access key of your own, which is free. Only channels from which a video is already shown on this website are considered."
+msgstr ""
+
+#: functions/basic/video-admin.php:339
+msgid "YouTube does not accept the key. Please check it."
+msgstr ""
+
+#: functions/basic/video-admin.php:340
+msgid "YouTube is taking a break: the queries of the day are used up, or the key may not use this interface. The search goes on by itself."
+msgstr ""
+
+#: functions/basic/video-admin.php:341
+msgid "A key is stored, the search includes YouTube."
+msgstr ""
+
+#. translators: %s: address of the Google Cloud Console
+#: functions/basic/video-admin.php:349
+#, php-format
+msgid "How to get the key: open the <a href=\"%s\" target=\"_blank\" rel=\"noopener noreferrer\">Google Cloud Console</a>, create a project, enable “YouTube Data API v3”, then create an API key under “Credentials” and limit it to this interface."
+msgstr ""
+
+#: functions/basic/video-admin.php:355
+msgid "Key for the YouTube Data API"
+msgstr ""
+
+#: functions/basic/video-admin.php:356
+msgid "Save key"
+msgstr ""
+
+#: functions/basic/video-admin.php:358
+msgid "Remove key"
+msgstr ""
+
+#. translators: %d: number of videos
+#: functions/basic/video-admin.php:396
+#, php-format
+msgid "Suggestions refused: %d"
+msgstr ""
+
+#: functions/basic/video-admin.php:404
+msgid "Videos at ZDF, 3sat, ARTE, ARD and YouTube are checked in the background, each about every two weeks. Visitors see a notice instead of the player if a video no longer exists. For a video that is gone, the background searches once a week for a new upload. Look at the suggestion and save, or paste an address you found yourself: it takes the place of the old one, and the previous state stays available as a revision."
+msgstr ""
+
+#. translators: %s: number of posts
+#: functions/basic/video-admin.php:418
+#, php-format
+msgid "The search for a new address is still open for %s post."
+msgid_plural "The search for new addresses is still open for %s posts."
+msgstr[0] ""
+msgstr[1] ""
+
+#: functions/basic/video-admin.php:424
+msgid "New address found"
+msgstr ""
+
+#: functions/basic/video-admin.php:425
+msgid "No longer available"
+msgstr ""
+
+#: functions/basic/video-admin.php:426
+msgid "Ending soon"
+msgstr ""
+
+#: functions/basic/video-admin.php:458
+msgid "The background found these new uploads. If the title clearly matches, the address is already in the field; please look at the others yourself."
+msgstr ""
+
+#: functions/basic/video-admin.php:464
+msgid "Enter the first suggestion everywhere"
+msgstr ""
