@@ -140,7 +140,6 @@ function iframe_cookie_lazy_load($content) {
                 if ($iframe->hasAttribute("data-src") || $iframe->hasAttribute("internal")) {
                     continue;
                 }
-                $clone = $iframe->cloneNode();
                 $src = $iframe->getAttribute("src");
                 if (str_contains($src, $_SERVER["HTTP_HOST"])) {
                     continue;
@@ -154,16 +153,23 @@ function iframe_cookie_lazy_load($content) {
                 $disclaimer .= function_exists("djs_video_preview_html") ? mb_encode_numericentity(djs_video_preview_html($src, $label), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") : "";
                 $disclaimer .= '<div class="cookies"><h3>'. esc_html__("External content", DJS_EXTENSIONS_PLUGIN).'</h3><div class="inner cookies">';
                 $disclaimer .= '<p class="cookies justify"><b>'. esc_html__("Hint:", DJS_EXTENSIONS_PLUGIN).'</b> ' . mb_encode_numericentity(djs_consent_kses(djs_consent_text("cookie_before")), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . "</p>";
-                $disclaimer .= '<form class="cookies center" action="' . esc_url($actual_link) . '"><button class="btn" onclick="allowCookieConsent();" type="button" title="' . mb_encode_numericentity(esc_attr($label), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '">' . mb_encode_numericentity($label, [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '</button></form>';
+                $disclaimer .= '<form class="cookies center" action="' . esc_url($actual_link) . '"><button class="btn" onclick="allowCookieConsent(this);" type="button" title="' . mb_encode_numericentity(esc_attr($label), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '">' . mb_encode_numericentity($label, [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '</button></form>';
                 $disclaimer .= '<p class="cookies justify">' . mb_encode_numericentity(djs_consent_kses(djs_consent_text("cookie_after")), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '</p></div></div>';
                 $disclaimer .= '<div class="lcd crt">' . mb_encode_numericentity(djs_consent_source_link($src), [0x80, 0x10FFFF, 0, 0x10FFFF], "UTF-8") . '</div><hr style="width:50%;text-align:center;margin:20px auto">';
 
+                // Hinweis und iframe gehoeren zusammen: cookie.js nimmt nach der Einwilligung den einen weg und setzt
+                // den anderen ein, mit seinen eigenen Rechten (data-sandbox)
                 $cookieNode = $post->createElement("div");
+                $cookieNode->setAttribute("data-djs-consent", "");
                 appendHTML($cookieNode, $disclaimer);
 
-                $sandbox = str_replace("allow-same-origin", "", $iframe->getAttribute("sandbox"));
-                if (isset($sandbox)) {
-                    $iframe->setAttribute("sandbox", $sandbox);
+                if ($iframe->hasAttribute("sandbox")) {
+                    $iframe->setAttribute("data-sandbox", $iframe->getAttribute("sandbox"));
+                }
+                $iframe->setAttribute("sandbox", "");
+                $play = function_exists("djs_video_play_address") ? djs_video_play_address($src) : "";
+                if ($play !== "") {
+                    $iframe->setAttribute("data-play", $play);
                 }
 
                 $iframe->parentNode->insertBefore($cookieNode, $iframe);

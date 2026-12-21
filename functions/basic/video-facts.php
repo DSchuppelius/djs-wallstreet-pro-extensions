@@ -21,8 +21,9 @@ defined('ABSPATH') or die('Hm, Are you ok?');
 //
 // Abgefragt wird nie beim Aufruf einer Seite, sondern im Hintergrund (djs_video_check_cron), beim
 // Durchlauf in der Verwaltung und nach dem Speichern. Das Ergebnis steht am Beitrag:
-//   _djs_video_facts    Angaben zum ersten Video des Beitrags (JSON, siehe djs_video_facts)
-//   _djs_video_until    letzter Tag, Y-m-d (fuer die Liste "Laeuft bald ab")
+//   _djs_video_facts    Angaben zum ersten Video des Beitrags, bei mehreren zu jedem (JSON, siehe djs_video_facts
+//                       und djs_video_post_facts)
+//   _djs_video_until    letzter Tag, Y-m-d, des Videos, das zuerst verschwindet (fuer die Liste "Laeuft bald ab")
 //   _djs_video_checked  Zeitpunkt der letzten Pruefung
 // Dieselben Angaben liegen netzwerkweit im Zwischenspeicher - ein Video, das auf zwei Seiten steht, wird
 // einmal abgefragt.
@@ -35,6 +36,8 @@ const DJS_VIDEO_CATCH_UP = 5 * MINUTE_IN_SECONDS;
 const DJS_VIDEO_FACTS_AGE = 14 * DAY_IN_SECONDS;
 // Fehlt eine Laufzeit noch, weil der Anbieter nicht antwortete oder sie nicht herausgab, versucht es der Hintergrund frueher
 const DJS_VIDEO_RETRY_AGE = 2 * DAY_IN_SECONDS;
+// Aufbau der Angaben am Beitrag. Hoeher: Was aelter ist, prueft der Hintergrund einmal neu (djs_video_upgrade_facts)
+const DJS_VIDEO_FACTS_VERSION = 2;
 
 /* -------------------------------------------------------------------------
  *  Videos im Inhalt finden
@@ -323,6 +326,7 @@ function djs_video_parse_youtube($html) {
         "seconds"   => !$live && preg_match('~"videoDetails":\{.*?"lengthSeconds":"(\d+)"~s', $html, $m) ? (int) $m[1] : 0,
         "title"     => $get('~"videoDetails":\{.*?"title":"((?:[^"\\\\]|\\\\.)*)"~s'),
         "source"    => $get('~"ownerChannelName":"((?:[^"\\\\]|\\\\.)*)"~'),
+        "channel"   => $get('~"videoDetails":\{.*?"channelId":"(UC[A-Za-z0-9_-]{22})"~s'),
         "published" => djs_video_day($get('~"publishDate":"([^"]{10,40})"~')),
         "until"     => "",
         "text"      => djs_video_teaser($get('~"shortDescription":"((?:[^"\\\\]|\\\\.)*)"~')),
@@ -388,7 +392,8 @@ function djs_video_remote_facts($provider, $id) {
 
 /**
  * Angaben zu einem Video: state ("ok", "gone", "locked", "unknown"), seconds, title, source (Kanal oder Reihe),
- * published und until (Y-m-d, leer ohne Angabe), text (Kurztext des Anbieters); thin, wenn es das Video gibt, der
+ * published und until (Y-m-d, leer ohne Angabe), text (Kurztext des Anbieters), bei YouTube channel (Kennung des Kanals);
+ * thin, wenn es das Video gibt, der
  * Anbieter aber keine Angaben herausgab. Aus dem Zwischenspeicher oder - mit $fresh oder wenn sie dort fehlen - vom
  * Anbieter. Nur im Hintergrund und in der Verwaltung aufrufen: Die Abfrage dauert bis zu einige Sekunden.
  */
@@ -431,17 +436,41 @@ function djs_video_facts_today(array $facts) {
  * ---------------------------------------------------------------------- */
 
 /**
- * Angaben zum ersten Video eines Beitrags: wie djs_video_facts(), dazu provider, name, id und link. Leer, solange
- * der Beitrag nicht geprueft ist oder kein Video hat. Liest nur, fragt nie ab.
+ * Angaben zum Video eines Beitrags: wie djs_video_facts(), dazu provider, name, id und link. Stehen mehrere darin (ein
+ * Mehrteiler), sind es die zum ersten, das es noch gibt, und "parts" nennt dieselben Angaben zu jedem, in der Reihenfolge
+ * des Textes. Leer, solange der Beitrag nicht geprueft ist oder kein Video hat. Liest nur, fragt nie ab.
  */
 function djs_video_post_facts($post_id) {
     $facts = json_decode((string) get_post_meta($post_id, "_djs_video_facts", true), true);
-    return is_array($facts) ? djs_video_facts_today($facts) : [];
+    if (!is_array($facts)) {
+        return [];
+    }
+    if (empty($facts["parts"])) {
+        return djs_video_facts_today($facts);
+    }
+    // Mit der Frist des ersten Teils sind die uebrigen nicht vorbei
+    $parts = array_map("djs_video_facts_today", $facts["parts"]);
+    return djs_video_join_parts($parts);
 }
 
-/** Legt die Angaben am Beitrag ab; [] loescht sie. */
+/** Angaben zu jedem Video eines Beitrags, eines nach dem anderen. $facts: djs_video_post_facts(). */
+function djs_video_parts(array $facts) {
+    return $facts ? $facts["parts"] ?? [$facts] : [];
+}
+
+/** Umgekehrt: das erste Video, das es noch gibt (sonst das erste), steht fuer den Beitrag; mehrere kommen in "parts". */
+function djs_video_join_parts(array $parts) {
+    $alive = array_filter($parts, static fn(array $facts): bool => $facts["state"] !== "gone");
+    return (reset($alive) ?: $parts[0] ?? []) + (count($parts) > 1 ? ["parts" => $parts] : []);
+}
+
+/** Legt die Angaben am Beitrag ab (Aufbau: djs_video_post_facts); [] loescht sie. */
 function djs_video_store_post_facts($post_id, array $facts) {
-    $until = (string) ($facts["until"] ?? "");
+    // Die naechste Frist: was schon vorbei ist, zaehlt nur, wenn nichts mehr laeuft
+    $parts = djs_video_parts($facts);
+    $alive = array_filter($parts, static fn(array $part): bool => $part["state"] !== "gone");
+    $ends  = array_filter(array_map(static fn(array $part): string => (string) ($part["until"] ?? ""), $alive ?: $parts));
+    $until = $ends ? min($ends) : "";
     foreach (["_djs_video_facts" => $facts ? wp_json_encode($facts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : "", "_djs_video_until" => $until] as $key => $value) {
         if ($value === "") {
             delete_post_meta($post_id, $key);
@@ -467,8 +496,8 @@ function djs_video_merge_facts(array $facts, array $known) {
 }
 
 /**
- * Prueft alle Videos eines Beitrags und merkt sich das Ergebnis: die Angaben zum ersten, das es noch gibt (sonst zum
- * ersten), und welche Videos fehlen. $fresh: den Zwischenspeicher uebergehen. Antwortete
+ * Prueft alle Videos eines Beitrags und merkt sich das Ergebnis: die Angaben (djs_video_post_facts) und welche Videos
+ * fehlen. Steht dasselbe Video zweimal darin, zaehlt es einmal. $fresh: den Zwischenspeicher uebergehen. Antwortete
  * ein Anbieter nicht oder gab er die Laufzeit nicht heraus und ist sie auch noch nicht bekannt, ist der Beitrag frueher
  * wieder an der Reihe (DJS_VIDEO_RETRY_AGE).
  */
@@ -477,15 +506,19 @@ function djs_video_check_post($post_id, $fresh = true) {
     if (!$post || !apply_filters("djs_video_check_enabled", true)) {
         return;
     }
-    $known   = djs_video_post_facts($post->ID);
+    $known   = djs_video_parts(djs_video_post_facts($post->ID));
     $issues  = [];
-    $first   = [];
+    $parts   = [];
     $retry   = false;
     $preview = "";
     foreach (djs_video_find($post->post_content) as $video) {
-        $base  = ["provider" => $video["provider"], "name" => $video["name"], "id" => $video["id"], "link" => $video["link"]];
+        $base = ["provider" => $video["provider"], "name" => $video["name"], "id" => $video["id"], "link" => $video["link"]];
+        $same = static fn(array $facts): bool => array_intersect_key($facts, $base) == $base;
+        if (array_filter($parts, $same)) {
+            continue;
+        }
         $facts = $base + ($video["provider"] === "" ? ["state" => "unknown"] : djs_video_facts($video["provider"], $video["id"], $fresh));
-        $facts = djs_video_merge_facts($facts, array_intersect_key($known, $base) == $base ? $known : []);
+        $facts = djs_video_merge_facts($facts, array_values(array_filter($known, $same))[0] ?? []);
         $open  = $facts["state"] === "unknown" || (!empty($facts["thin"]) && $facts["state"] === "ok");
         $retry = $retry || ($open && $video["provider"] !== "" && empty($facts["seconds"]));
         unset($facts["thin"]);
@@ -494,30 +527,31 @@ function djs_video_check_post($post_id, $fresh = true) {
         } elseif ($preview === "" && $video["provider"] !== "" && function_exists("djs_video_preview_url")) {
             $preview = (string) djs_video_preview_url($video);
         }
-        if (!$first || ($first["state"] === "gone" && $facts["state"] !== "gone")) {
-            $first = $facts;
-        }
+        $parts[] = $facts;
     }
-    djs_video_store_post_facts($post->ID, $first);
+    $facts = djs_video_join_parts($parts);
+    djs_video_store_post_facts($post->ID, $facts);
     djs_video_store_issues($post->ID, $issues, $preview);
     update_post_meta($post->ID, "_djs_video_checked", time() - ($retry ? DJS_VIDEO_FACTS_AGE - DJS_VIDEO_RETRY_AGE : 0));
-    do_action("djs_video_post_checked", $post->ID, $first);
+    do_action("djs_video_post_checked", $post->ID, $facts);
 }
 add_action("djs_video_check_post", "djs_video_check_post");
 
-// Nach dem Speichern: Steht ein anderes Video im Beitrag, gelten die alten Angaben nicht mehr; die neuen holt der
-// Hintergrund gleich danach.
+// Nach dem Speichern: Stehen andere Videos im Beitrag, holt der Hintergrund gleich danach die neuen Angaben. Die alten
+// gelten so lange weiter - ausser das Video, das fuer den Beitrag steht, ist nicht mehr dabei.
 add_action("wp_after_insert_post", static function ($post_id, $post) {
     if (!$post instanceof WP_Post || $post->post_status !== "publish" || wp_is_post_revision($post) || !in_array($post->post_type, djs_video_post_types(), true)) {
         return;
     }
-    $videos = djs_video_find($post->post_content);
+    $key    = static fn(array $video): string => $video["provider"] . ":" . $video["id"] . " " . $video["link"];
+    $videos = array_values(array_unique(array_map($key, djs_video_find($post->post_content))));
     $known  = djs_video_post_facts($post->ID);
-    $same   = static fn(array $video): bool => $video["provider"] === ($known["provider"] ?? null) && $video["id"] === $known["id"] && $video["link"] === $known["link"];
-    if ($known ? (bool) array_filter($videos, $same) : !$videos) {
+    if ($videos === array_map($key, djs_video_parts($known))) {
         return;
     }
-    djs_video_store_post_facts($post->ID, []);
+    if ($known && !in_array($key($known), $videos, true)) {
+        djs_video_store_post_facts($post->ID, []);
+    }
     if ($videos && !wp_next_scheduled("djs_video_check_post", [$post->ID])) {
         wp_schedule_single_event(time(), "djs_video_check_post", [$post->ID]);
     }
@@ -563,6 +597,7 @@ function djs_video_check_cron() {
     if (!apply_filters("djs_video_check_enabled", true)) {
         return;
     }
+    djs_video_upgrade_facts();
     // Antwortet ein Anbieter nicht, endet der Durchlauf vor der Zeitgrenze des Servers
     $end = time() + 50;
     foreach (djs_video_due_ids((int) apply_filters("djs_video_cron_step", DJS_VIDEO_CRON_STEP)) as $post_id) {
@@ -583,8 +618,31 @@ function djs_video_catch_up() {
     }
 }
 
+/**
+ * Einmal nach dem Update: Beitraege mit mehreren Videos, deren Angaben nur das erste kennen, gelten als nie geprueft und
+ * kommen damit als naechste an die Reihe.
+ */
+function djs_video_upgrade_facts() {
+    if ((int) get_option("djs_video_facts_version") >= DJS_VIDEO_FACTS_VERSION) {
+        return;
+    }
+    for ($offset = 0; $ids = djs_video_scan_ids($offset, 100); $offset += 100) {
+        _prime_post_caches($ids, false, true);
+        foreach ($ids as $id) {
+            $facts = djs_video_post_facts($id);
+            if ($facts && empty($facts["parts"]) && count(array_unique(array_column(djs_video_find(get_post($id)->post_content), "link"))) > 1) {
+                delete_post_meta($id, "_djs_video_checked");
+            }
+        }
+    }
+    update_option("djs_video_facts_version", DJS_VIDEO_FACTS_VERSION);
+}
+
 add_action("init", static function () {
     if (!wp_next_scheduled("djs_video_check_cron")) {
         wp_schedule_event(time() + 10 * MINUTE_IN_SECONDS, "twicedaily", "djs_video_check_cron");
+    }
+    if ((int) get_option("djs_video_facts_version") < DJS_VIDEO_FACTS_VERSION && !wp_next_scheduled("djs_video_catch_up")) {
+        wp_schedule_single_event(time(), "djs_video_catch_up");
     }
 });

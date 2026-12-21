@@ -135,7 +135,7 @@ function djs_video_preview_html($src, $label) {
         return "";
     }
     return '<div class="djs-video-preview"><img src="' . esc_url($url) . '" alt="" loading="lazy" decoding="async">'
-        . '<button type="button" class="djs-video-preview__play" onclick="allowCookieConsent();" title="' . esc_attr($label) . '" aria-label="' . esc_attr($label) . '"></button></div>';
+        . '<button type="button" class="djs-video-preview__play" onclick="allowCookieConsent(this);" title="' . esc_attr($label) . '" aria-label="' . esc_attr($label) . '"></button></div>';
 }
 
 // Jetpack ("Aehnliche Beitraege", Open Graph): Hat der Beitrag kein Bild, das Vorschaubild seines Videos

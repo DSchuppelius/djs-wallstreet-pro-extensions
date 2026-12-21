@@ -6,7 +6,7 @@
 ## Developing
 
 -   **Contributors:** DSchuppelius
--   **Version:** 1.29.0
+-   **Version:** 1.30.0
 -   **Requires at least:** 5.3
 -   **Tested up to:** 6.0
 -   **Requires PHP:** 5.6
@@ -30,13 +30,27 @@ video is gone, each with a ready-made search at the providers. A new address tak
 video in the text (block, shortcode, iframe or plain address; the caption stays); the previous state
 remains as a revision.
 
+For a video that is gone or ends soon, the background searches once a week for a new upload of the same
+programme and suggests up to three addresses, all of them checked at the provider. If the title clearly
+matches, the address is already in the field; no post changes by itself. Two sources:
+
+-   the media libraries of ARD, ZDF, 3sat and ARTE via the directory [MediathekViewWeb](https://mediathekviewweb.de),
+    without an access key. Only the title is sent, no address of the website
+-   YouTube via the YouTube Data API, with a key of your own (free): on the same page, or as
+    `DJS_YOUTUBE_API_KEY` in `wp-config.php`. Only channels from which a video is already shown on the
+    website are considered
+
+`add_filter( 'djs_video_find_enabled', '__return_false' )` turns the search off.
+
 The check also reads the running time, the channel or series, the day of publication and - except for
 YouTube - the day until which the video is available. A video past that day counts as gone, even if
 the page of the provider still answers. For other plugins and themes:
 
 | Function | Result |
 | --- | --- |
-| `djs_video_post_facts( $post_id )` | stored facts of the first video of a post: `provider`, `name`, `id`, `link`, `state` (`ok`, `gone`, `locked`, `unknown`), `seconds`, `title`, `source`, `published`, `until`, `text`. Empty without a checked video; never asks a provider |
+| `djs_video_post_facts( $post_id )` | stored facts of the first video of a post that still exists: `provider`, `name`, `id`, `link`, `state` (`ok`, `gone`, `locked`, `unknown`), `seconds`, `title`, `source`, `published`, `until`, `text`. With several videos in the post, `parts` holds these facts for each of them. Empty without a checked video; never asks a provider |
+| `djs_video_parts( $facts )` | the facts of all videos of a post, also if there is only one |
+| `djs_video_post_finds( $post_id )` | new addresses found for the videos of a post |
 | `djs_video_find( $content )` | the videos in a stored text, without rendering it |
 | `djs_video_check_post( $post_id )` | checks a post now; action `djs_video_post_checked` afterwards |
 
