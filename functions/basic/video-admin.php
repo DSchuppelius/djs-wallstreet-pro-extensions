@@ -87,7 +87,7 @@ function djs_video_content_sql() {
         return "";
     }
     $like = [];
-    foreach (["youtube.com", "youtu.be", "zdf.de", "[zdf", "3sat.de", "[3sat", "arte.tv", "[arte", "ardmediathek.de", "[ard"] as $needle) {
+    foreach (["youtube.com", "youtu.be", "zdf.de", "[zdf", "3sat.de", "[3sat", "arte.tv", "[arte", "ardmediathek.de", "[ard", "facebook.com", "[facebook"] as $needle) {
         $like[] = $wpdb->prepare("p.post_content LIKE %s", "%" . $wpdb->esc_like($needle) . "%");
     }
     // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
@@ -121,17 +121,20 @@ function djs_video_admin_url(array $args = []) {
  * ---------------------------------------------------------------------- */
 
 /**
- * Setzt in einem Beitrag ein neues Video an die Stelle des alten ($old: "anbieter:kennung"). Liefert true oder eine
- * Fehlermeldung. Der Beitrag bekommt eine Revision - das alte Video laesst sich damit zurueckholen.
+ * Setzt in einem Beitrag ein neues Video an die Stelle des alten ($old: "anbieter:kennung"). $minutes: Laufzeit eines
+ * Videos bei Facebook. Liefert true oder eine Fehlermeldung. Der Beitrag bekommt eine Revision - das alte Video laesst sich damit zurueckholen.
  */
-function djs_video_admin_replace($post_id, $old, $url) {
+function djs_video_admin_replace($post_id, $old, $url, $minutes = 0) {
     $post = get_post($post_id);
     if (!$post || !current_user_can("edit_post", $post->ID)) {
         return __("You are not allowed to edit this post.", DJS_EXTENSIONS_PLUGIN);
     }
     $new = djs_video_address($url);
+    if ($new === null && preg_match('~^https?://(?:fb\.watch|(?:[a-z0-9-]+\.)?facebook\.com/share)/~i', trim((string) $url))) {
+        return __("This is a short address of Facebook. Please open it and take the address of the page that appears: it contains the long number of the video.", DJS_EXTENSIONS_PLUGIN);
+    }
     if ($new === null) {
-        return __("This is not the address of a video at ZDF, 3sat, ARTE, ARD or YouTube.", DJS_EXTENSIONS_PLUGIN);
+        return __("This is not the address of a video at ZDF, 3sat, ARTE, ARD, YouTube or Facebook.", DJS_EXTENSIONS_PLUGIN);
     }
     // Was der Hintergrund gefunden hat, ist schon geprueft
     $found = in_array($new["provider"] . ":" . $new["id"], array_column(array_merge(...array_values(djs_video_post_finds($post->ID) ?: [[]])), "key"), true);
@@ -139,7 +142,7 @@ function djs_video_admin_replace($post_id, $old, $url) {
         return __("There is no video at this address.", DJS_EXTENSIONS_PLUGIN);
     }
     [$provider, $id] = explode(":", (string) $old, 2) + [1 => ""];
-    $content = djs_video_replace($post->post_content, $provider, $id, $url);
+    $content = djs_video_replace($post->post_content, $provider, $id, $url, $minutes);
     if ($content === null) {
         return __("The old video was not found in the text of the post. Please replace it in the editor.", DJS_EXTENSIONS_PLUGIN);
     }
@@ -168,6 +171,7 @@ add_action("admin_post_djs_video_replace", static function () {
     check_admin_referer("djs_video_replace");
     $posted = isset($_POST["new"]) && is_array($_POST["new"]) ? wp_unslash($_POST["new"]) : [];
     $refuse = isset($_POST["refuse"]) && is_array($_POST["refuse"]) ? wp_unslash($_POST["refuse"]) : [];
+    $length = isset($_POST["minutes"]) && is_array($_POST["minutes"]) ? wp_unslash($_POST["minutes"]) : [];
     $result = ["done" => 0, "refused" => 0, "errors" => []];
     foreach ($posted as $post_id => $videos) {
         foreach (is_array($videos) ? $videos : [] as $old => $url) {
@@ -180,7 +184,8 @@ add_action("admin_post_djs_video_replace", static function () {
             if ($url === "") {
                 continue;
             }
-            $done = djs_video_admin_replace((int) $post_id, (string) $old, $url);
+            $minutes = $length[$post_id][$old] ?? 0;
+            $done    = djs_video_admin_replace((int) $post_id, (string) $old, $url, is_scalar($minutes) ? min(1440, absint($minutes)) : 0);
             if ($done === true) {
                 $result["done"]++;
             } else {
@@ -266,7 +271,7 @@ function djs_video_admin_table(array $rows) { ?>
                             <?php echo esc_html(get_the_date("", $post)); ?>, <a href="<?php echo esc_url((string) get_permalink($post)); ?>"><?php esc_html_e("View", DJS_EXTENSIONS_PLUGIN); ?></a>
                         <?php } ?></td>
                         <td><strong><?php echo esc_html($video["name"]); ?></strong>, <?php echo esc_html($video["note"]); ?><br><code><?php echo esc_html($video["id"]); ?></code></td>
-                        <td><?php foreach (djs_video_searches($title, $video["name"]) as $name => $url) { ?>
+                        <td><?php foreach (djs_video_searches($title, $video["name"]) + ["Facebook" => "https://www.facebook.com/search/videos/?q=" . rawurlencode(html_entity_decode($title, ENT_QUOTES | ENT_HTML5, "UTF-8"))] as $name => $url) { ?>
                             <a href="<?php echo esc_url($url); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($name); ?></a><br>
                         <?php } ?></td>
                         <td><?php
@@ -278,7 +283,10 @@ function djs_video_admin_table(array $rows) { ?>
                             } ?>
                             <input type="url" class="widefat" name="new[<?php echo (int) $post->ID; ?>][<?php echo esc_attr($video["key"]); ?>]" value="<?php echo esc_url($sure); ?>" placeholder="https://" aria-label="<?php
                             /* translators: %s: title of a post */
-                            echo esc_attr(sprintf(__("New address of the video for: %s", DJS_EXTENSIONS_PLUGIN), $title)); ?>"></td>
+                            echo esc_attr(sprintf(__("New address of the video for: %s", DJS_EXTENSIONS_PLUGIN), $title)); ?>">
+                            <?php // Nur bei einer Adresse von Facebook zu sehen (Skript unten) ?>
+                            <label class="djs-video-minutes hide-if-js"><?php esc_html_e("Running time in minutes (Facebook does not tell it)", DJS_EXTENSIONS_PLUGIN); ?>
+                                <input type="number" class="small-text" name="minutes[<?php echo (int) $post->ID; ?>][<?php echo esc_attr($video["key"]); ?>]" min="1" max="1440" step="1" inputmode="numeric"></label></td>
                     </tr>
                 <?php }
             } ?>
@@ -402,6 +410,7 @@ function djs_video_admin_page() {
     }
 
     echo "<p>" . esc_html__("Videos at ZDF, 3sat, ARTE, ARD and YouTube are checked in the background, each about every two weeks. Visitors see a notice instead of the player if a video no longer exists. For a video that is gone, the background searches once a week for a new upload. Look at the suggestion and save, or paste an address you found yourself: it takes the place of the old one, and the previous state stays available as a revision.", DJS_EXTENSIONS_PLUGIN) . "</p>";
+    echo "<p>" . esc_html__("Videos at Facebook can be inserted as well. Facebook does not allow automatic queries: whether such a video still exists and how long it is only you can see.", DJS_EXTENSIONS_PLUGIN) . "</p>";
     echo '<p><a class="button" href="' . esc_url(wp_nonce_url(djs_video_admin_url(["djs_scan" => 0]), "djs_video_scan")) . '">' . esc_html__("Check all posts with videos now", DJS_EXTENSIONS_PLUGIN) . "</a></p>";
 
     $due = count(djs_video_due_ids(PHP_INT_MAX));
@@ -481,6 +490,7 @@ function djs_video_admin_page() {
         .djs-video-finds { margin: 0 0 6px; }
         .djs-video-finds li { margin-bottom: 8px; }
         .djs-video-table label { display: block; margin-bottom: 8px; }
+        .djs-video-table .djs-video-minutes { margin: 8px 0 0; }
         .djs-video-table code { overflow-wrap: anywhere; }
         @media (max-width: 782px) {
             .djs-video-table thead { display: none; }
@@ -493,6 +503,14 @@ function djs_video_admin_page() {
     <script>
         (function (form) {
             var field = function (node) { return node.closest("td").querySelector("input[type=url]"); };
+            // Die Laufzeit ist nur bei Facebook einzutragen
+            var minutes = function (node) {
+                node.closest("td").querySelector(".djs-video-minutes").classList.toggle("hide-if-js", !/^\s*https?:\/\/([\w-]+\.)?facebook\.com\//i.test(node.value));
+            };
+            form.addEventListener("input", function (event) {
+                if (event.target.type === "url") minutes(event.target);
+            });
+            form.querySelectorAll("input[type=url]").forEach(minutes);
             form.addEventListener("click", function (event) {
                 var take = event.target.closest("[data-djs-video-take]");
                 if (take) {

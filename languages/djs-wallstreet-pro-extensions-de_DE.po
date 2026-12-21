@@ -1607,3 +1607,20 @@ msgstr "Diese neuen Uploads hat der Hintergrund gefunden. Passt der Titel eindeu
 #: functions/basic/video-admin.php:464
 msgid "Enter the first suggestion everywhere"
 msgstr "Überall den ersten Vorschlag eintragen"
+
+#: functions/basic/video-admin.php:134
+msgid "This is a short address of Facebook. Please open it and take the address of the page that appears: it contains the long number of the video."
+msgstr "Das ist eine Kurzadresse von Facebook. Bitte öffnen Sie sie und nehmen Sie die Adresse der Seite, die dann erscheint: Sie enthält die lange Nummer des Videos."
+
+#: functions/basic/video-admin.php:137
+msgid "This is not the address of a video at ZDF, 3sat, ARTE, ARD, YouTube or Facebook."
+msgstr "Das ist keine Adresse eines Videos bei ZDF, 3sat, ARTE, ARD, YouTube oder Facebook."
+
+#. translators: %s: title of a post
+#: functions/basic/video-admin.php:288
+msgid "Running time in minutes (Facebook does not tell it)"
+msgstr "Laufzeit in Minuten (Facebook gibt sie nicht weiter)"
+
+#: functions/basic/video-admin.php:413
+msgid "Videos at Facebook can be inserted as well. Facebook does not allow automatic queries: whether such a video still exists and how long it is only you can see."
+msgstr "Auch Videos bei Facebook lassen sich einsetzen. Automatische Abfragen erlaubt Facebook nicht: Ob es ein solches Video noch gibt und wie lang es ist, sehen nur Sie selbst."

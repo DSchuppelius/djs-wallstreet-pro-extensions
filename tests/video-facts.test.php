@@ -71,7 +71,8 @@ function delete_post_meta($id, $key) { global $META; unset($META[$id][$key]); re
 $ANTWORT = ["code" => 200, "body" => ""];
 // je Stueck der Adresse eine eigene Antwort, sonst die allgemeine
 $JE = [];
-function antwort($url) { global $ANTWORT, $JE; foreach ($JE as $part => $answer) { if (str_contains($url, $part)) { return $answer; } } return $ANTWORT; }
+$GEFRAGT = [];
+function antwort($url) { global $ANTWORT, $JE; $GLOBALS["GEFRAGT"][] = $url; foreach ($JE as $part => $answer) { if (str_contains($url, $part)) { return $answer; } } return $ANTWORT; }
 function wp_safe_remote_get($url, $args = []) { return antwort($url); }
 function wp_safe_remote_head($url, $args = []) { return antwort($url); }
 function is_wp_error($thing) { return false; }
@@ -136,6 +137,20 @@ foreach ([
     "https://www.ardmediathek.de/video/reihe/titel/das-erste/$ard" => "ard:$ard",
     "https://www.ardmediathek.de/sendung/reihe/$ard" => "",
     "https://zdf.de.example.com/video/dokus/x/folge-100" => "",
+    "https://www.facebook.com/100044206820678/videos/3475300659370298/?__so__=watchlist&__rv__=video_home_www_playlist_video_list" => "facebook:3475300659370298",
+    "https://www.facebook.com/eine.seite/videos/ein-titel/3475300659370298" => "facebook:3475300659370298",
+    "https://m.facebook.com/watch/?ref=saved&amp;v=3475300659370298" => "facebook:3475300659370298",
+    "https://www.facebook.com/video.php?v=3475300659370298" => "facebook:3475300659370298",
+    "https://www.facebook.com/reel/3475300659370298/" => "facebook:3475300659370298",
+    "https://www.facebook.com/plugins/video.php?height=314&href=https%3A%2F%2Fwww.facebook.com%2Feine.seite%2Fvideos%2F3475300659370298%2F&show_text=true" => "facebook:3475300659370298",
+    "https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Fplugins%2Fvideo.php%3Fhref%3Dx" => "",
+    "https://www.facebook.com/plugins/video.php?href[]=x" => "",
+    "https://www.facebook.com/eine.seite/posts/3475300659370298" => "",
+    "https://www.facebook.com/eine.seite/videos/" => "",
+    "https://www.facebook.com/share/v/1AbCdEfGh/" => "",
+    "https://fb.watch/AbCdEfGh/" => "",
+    "https://facebook.com.example.com/watch/?v=3475300659370298" => "",
+    "https://notfacebook.com/watch/?v=3475300659370298" => "",
     "https://example.com/?u=https://youtu.be/AbCdEfGhIjK" => "",
     "kein Link" => "",
 ] as $url => $want) {
@@ -164,6 +179,17 @@ $found = djs_video_find("Text davor\n" . $block . "\ndanach")[0];
 check("Finden: Stelle und Bildunterschrift", [substr("Text davor\n" . $block . "\ndanach", $found["at"], $found["length"]) === $block, $found["caption"], $found["link"]],
     [true, "Ein <em>Film</em>", "https://www.youtube.com/watch?v=AbCdEfGhIjK"]);
 
+$fb = "https://www.facebook.com/watch/?v=3475300659370298";
+$seite = "https://www.facebook.com/eine.seite/videos/3475300659370298/";
+foreach ([
+    "Block" => ["<!-- wp:embed {\"url\":\"$seite\"} -->\n<figure class=\"wp-block-embed\"><div>\n$seite\n</div></figure>\n<!-- /wp:embed -->", 0],
+    "Kurzbefehl mit Laufzeit" => ["[facebook url=\"$seite\" minutes=\"48\"]Text[/facebook]", 2880],
+    "Nummer allein" => ["[facebook media_id=\"3475300659370298\" minutes=\"-5\"]", 0],
+    "Player zum Kopieren" => ["<iframe src=\"https://www.facebook.com/plugins/video.php?href=" . rawurlencode($seite) . "&show_text=false\"></iframe>", 0],
+] as $name => [$content, $want]) {
+    check("Facebook im Inhalt: $name", array_map(static fn(array $video): array => [$video["provider"], $video["id"], $video["link"], $video["seconds"]], djs_video_find($content)), [["facebook", "3475300659370298", $fb, $want]]);
+}
+
 /* ---------- Ersetzen ---------- */
 
 $rest = "<!-- wp:paragraph -->\n<p>Ärger \\ und \$1</p>\n<!-- /wp:paragraph -->\n\n";
@@ -176,6 +202,9 @@ $html = "<!-- wp:html --><div><iframe src=\"https://ngp.zdf.de/miniplayer/embed/
 check("Ersetzen: im HTML-Block bleibt der Block", djs_video_replace($html, "zdf", "folge-100", "https://youtu.be/ZbCdEfGhIjK"), "<!-- wp:html --><div>[embed]https://www.youtube.com/watch?v=ZbCdEfGhIjK[/embed]</div><!-- /wp:html -->");
 check("Ersetzen: klassischer Text", array_map($kurz, djs_video_find((string) djs_video_replace("Davor\n\nhttps://youtu.be/AbCdEfGhIjK\n\nDanach", "youtube", "AbCdEfGhIjK", "https://youtu.be/ZbCdEfGhIjK"))), ["youtube:ZbCdEfGhIjK"]);
 check("Ersetzen: jedes Vorkommen", substr_count((string) djs_video_replace("[zdf media_id=\"a-100\"] x [zdf media_id=\"a-100\"]", "zdf", "a-100", "https://www.zdf.de/video/a/b/neu-100"), "neu-100"), 2);
+$neu = (string) djs_video_replace($rest . $block, "youtube", "AbCdEfGhIjK", $seite . "?__so__=watchlist", 48);
+check("Ersetzen: durch ein Video bei Facebook, mit Laufzeit", $neu, $rest . "<!-- wp:shortcode -->\n[facebook url=\"$fb\" minutes=\"48\"]Ein <em>Film</em>[/facebook]\n<!-- /wp:shortcode -->");
+check("Ersetzen: ohne Laufzeit; bei anderen Anbietern zaehlt sie nicht", [djs_video_replace("[zdf media_id=\"a-100\"]", "zdf", "a-100", $seite), djs_video_replace("[zdf media_id=\"a-100\"]", "zdf", "a-100", "https://www.zdf.de/video/a/b/neu-100", 48)], ["[facebook url=\"$fb\"]", "[zdf url=\"https://www.zdf.de/neu-100\"]"]);
 check("Ersetzen: altes Video fehlt", djs_video_replace($rest, "zdf", "folge-100", "https://youtu.be/ZbCdEfGhIjK"), null);
 check("Ersetzen: keine Adresse eines Videos", djs_video_replace($block, "youtube", "AbCdEfGhIjK", "https://example.com/x"), null);
 
@@ -306,6 +335,32 @@ $META[500]["_djs_video_facts"] = '{"state":"ok","id":"x","seconds":1}';
 djs_video_upgrade_facts();
 check("... und nur einmal", isset($META[500]["_djs_video_checked"]), true);
 $JE = [];
+$META = [];
+
+/* ---------- Facebook: nie nachfragen ---------- */
+
+$INHALT[600] = "[facebook url=\"$seite\" minutes=\"48\"]\n\n" . $fb . "\n\nhttps://www.facebook.com/reel/123456789012/";
+$GEFRAGT = [];
+djs_video_check_post(600);
+$mehrere = djs_video_post_facts(600);
+check("Facebook: Laufzeit aus dem Kurzbefehl, dasselbe Video zaehlt einmal", [array_column($mehrere["parts"], "seconds"), array_column($mehrere["parts"], "state"), $FEHLT[600]], [[2880, 0], ["ok", "ok"], []]);
+check("Facebook: eine fehlende Laufzeit wird nicht oefter gesucht", $alter(600), 0);
+check("Facebook: vorhanden, ohne zu fragen", [djs_video_state("facebook", "3475300659370298"), djs_video_facts("facebook", "3475300659370298", true)["state"], $GEFRAGT], ["ok", "ok", []]);
+$player = facebook_media_html("3475300659370298", "Text");
+check("Facebook: Player ohne eigenen Start, wieder erkannt", [preg_match('~<iframe[^>]* src="([^"]+)"~', $player, $m), djs_video_source($m[1] ?? "")["id"] ?? "", djs_video_play_address($m[1] ?? "")], [1, "3475300659370298", ""]);
+check("Facebook: der Player bleibt im Inhalt", djs_video_gone_filter($player), $player);
+
+// Update: Angaben, die ein Video von Facebook noch nicht kennen, kommen wieder an die Reihe
+$OPTION = ["djs_video_facts_version" => 2];
+$OFFEN = [600, 601];
+$INHALT[601] = "https://www.zdf.de/teil-103";
+$META[600]["_djs_video_facts"] = '{"provider":"","name":"Facebook","id":"","link":"' . $seite . '","state":"unknown","seconds":0}';
+djs_video_store_post_facts(601, $teil("teil-103", ""));
+foreach ($OFFEN as $id) {
+    update_post_meta($id, "_djs_video_checked", time());
+}
+djs_video_upgrade_facts();
+check("Update: nur der Beitrag mit Facebook ist wieder offen", [isset($META[600]["_djs_video_checked"]), isset($META[601]["_djs_video_checked"])], [false, true]);
 $META = [];
 
 /* ---------- Hinweis statt Player ---------- */

@@ -1,5 +1,20 @@
 ### Versionhistory
 
+#### Version 1.31.0:
+    1. Videos at Facebook can be embedded: by pasting the address in the editor, with the shortcode
+       [facebook url="..." minutes="48"] or under Tools > Check videos, where they take the place of a
+       video that is gone. The player appears after "Allow external content", like that of any other
+       provider, and needs no script of Facebook
+    2. Fixed: with Jetpack, such an address left an empty space. Jetpack relies on the script of Facebook,
+       which is only loaded for visitors who agreed to third-party scripts. Posts and photos of Facebook
+       are still left to Jetpack
+    3. Facebook does not allow automatic queries, so the server never asks it anything. The running time is
+       entered by hand: Tools > Check videos shows a field for it as soon as the address is one of Facebook
+    4. Tools > Check videos also links to the search at Facebook and explains what to do with a short
+       address (fb.watch, facebook.com/share)
+    5. Tests: addresses, shortcode, replacing, no query to Facebook (tests/video-facts.test.php,
+       tests/shortcodes.test.php)
+
 #### Version 1.30.0:
     1. Embedded videos: for a video that no longer exists or ends within four weeks, the background
        searches once a week for a new upload of the same programme. Tools > Check videos lists the
