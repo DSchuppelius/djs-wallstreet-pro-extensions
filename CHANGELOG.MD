@@ -1,5 +1,10 @@
 ### Versionhistory
 
+#### Version 1.32.1:
+    1. .htaccess: Git data, tests and command line scripts are no longer delivered by Apache (404).
+       Before, .git/config could be read where the plugin is a Git working copy, and the tests
+       could be run by visitors
+
 #### Version 1.32.0:
     1. Videos at Facebook that may not be embedded: instead of a player that only shows an error, visitors
        get the notice "Video only available at Facebook" with a link, as for ARD. They do not have to agree
