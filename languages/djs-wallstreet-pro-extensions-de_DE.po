@@ -1624,3 +1624,31 @@ msgstr "Laufzeit in Minuten (Facebook gibt sie nicht weiter)"
 #: functions/basic/video-admin.php:413
 msgid "Videos at Facebook can be inserted as well. Facebook does not allow automatic queries: whether such a video still exists and how long it is only you can see."
 msgstr "Auch Videos bei Facebook lassen sich einsetzen. Automatische Abfragen erlaubt Facebook nicht: Ob es ein solches Video noch gibt und wie lang es ist, sehen nur Sie selbst."
+
+#: functions/basic/video-admin.php:281
+msgid "Facebook does not allow embedding: show a link instead of the player"
+msgstr "Einbetten gesperrt: Link zu Facebook statt des Players zeigen"
+
+#. translators: %s: number of minutes
+#: functions/basic/video-admin.php:360
+msgid "no running time"
+msgstr "ohne Laufzeit"
+
+#. translators: %d: number of videos
+#: functions/basic/video-admin.php:453
+#, php-format
+msgid "Details saved: %d"
+msgstr "Gespeicherte Angaben: %d"
+
+#: functions/basic/video-admin.php:489
+msgid "At Facebook"
+msgstr "Bei Facebook"
+
+#. translators: %d: number of weeks
+#: functions/basic/video-admin.php:524
+msgid "Please look at these videos yourself now and then and enter what Facebook does not tell. If the player on your page says that the video cannot be embedded, tick the box: visitors then get a link to Facebook, without having to agree to external content first."
+msgstr "Bitte sehen Sie sich diese Videos ab und zu selbst an und tragen Sie ein, was Facebook nicht verrät. Meldet der Player auf Ihrer Seite, dass das Video nicht eingebettet werden kann, setzen Sie den Haken: Besucher bekommen dann einen Link zu Facebook, ohne vorher externen Inhalten zuzustimmen."
+
+#: functions/basic/video-admin.php:531
+msgid "Save"
+msgstr "Speichern"

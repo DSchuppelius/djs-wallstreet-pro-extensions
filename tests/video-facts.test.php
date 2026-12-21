@@ -62,6 +62,7 @@ function shortcode_parse_atts($text) {
     }
     return $atts;
 }
+function wp_validate_boolean($value) { return is_string($value) && strtolower($value) === "false" ? false : (bool) $value; }
 $META = [];
 function get_post_meta($id, $key, $single = false) { global $META; return $META[$id][$key] ?? ""; }
 function update_post_meta($id, $key, $value) { global $META; $META[$id][$key] = is_string($value) ? stripslashes($value) : $value; return true; }
@@ -339,6 +340,27 @@ $META = [];
 
 /* ---------- Facebook: nie nachfragen ---------- */
 
+// Gesperrt: Was der Server nicht fragen darf, steht im Kurzbefehl
+$INHALT[602] = "[facebook url=\"$seite\" minutes=\"44\" locked=\"1\"]";
+$OFFEN[] = 602;
+$GEFRAGT = [];
+djs_video_check_post(602);
+$gesperrt = djs_video_post_facts(602);
+check("Facebook gesperrt: am Beitrag gemerkt, mit Laufzeit", [$gesperrt["state"], $gesperrt["seconds"], $FEHLT[602], $GEFRAGT], ["locked", 2640, ["3475300659370298"], []]);
+check("Facebook gesperrt: ein erneuter Blick aendert nichts", djs_video_keys(djs_video_find($INHALT[602])) === djs_video_keys(djs_video_parts($gesperrt)), true);
+check("Facebook gesperrt: aufheben wird bemerkt", djs_video_keys(djs_video_find(str_replace(' locked="1"', "", $INHALT[602]))) === djs_video_keys(djs_video_parts($gesperrt)), false);
+$INHALT[602] = str_replace(' locked="1"', "", $INHALT[602]);
+djs_video_check_post(602);
+check("Facebook nicht mehr gesperrt: Player", [djs_video_post_facts(602)["state"], $FEHLT[602]], ["ok", []]);
+array_pop($OFFEN);
+$hinweis = djs_video_gone_filter(facebook_media_html("3475300659370298", "Text", true));
+check("Facebook gesperrt: Link statt Player, ohne Einwilligung", [str_contains($hinweis, "<iframe"), str_contains($hinweis, "djs-video-gone--locked"), str_contains($hinweis, 'href="' . $fb . '"'), str_contains($hinweis, "<figcaption>Text</figcaption>")], [false, true, true, true]);
+check("Ersetzen: gesperrt", djs_video_replace("[zdf media_id=\"a-100\"]", "zdf", "a-100", $seite, 44, true), "[facebook url=\"$fb\" minutes=\"44\" locked=\"1\"]");
+check("Ersetzen: gesperrt gilt nur bei Facebook", djs_video_replace("[facebook url=\"$fb\" locked=\"1\"]", "facebook", "3475300659370298", "https://www.zdf.de/video/x/y/z-100", 44, true), "[zdf url=\"https://www.zdf.de/z-100\"]");
+$block = "<!-- wp:embed {\"url\":\"$seite\"} -->\n<figure class=\"wp-block-embed\"><div class=\"wp-block-embed__wrapper\">\n$seite\n</div><figcaption class=\"wp-element-caption\">Die Anstalt</figcaption></figure>\n<!-- /wp:embed -->";
+check("Angaben zu einem Video im Block: derselbe Platz, dieselbe Bildunterschrift", djs_video_replace($block, "facebook", "3475300659370298", $fb, 44, true), "<!-- wp:shortcode -->\n[facebook url=\"$fb\" minutes=\"44\" locked=\"1\"]Die Anstalt[/facebook]\n<!-- /wp:shortcode -->");
+
+
 $INHALT[600] = "[facebook url=\"$seite\" minutes=\"48\"]\n\n" . $fb . "\n\nhttps://www.facebook.com/reel/123456789012/";
 $GEFRAGT = [];
 djs_video_check_post(600);
@@ -349,6 +371,41 @@ check("Facebook: vorhanden, ohne zu fragen", [djs_video_state("facebook", "34753
 $player = facebook_media_html("3475300659370298", "Text");
 check("Facebook: Player ohne eigenen Start, wieder erkannt", [preg_match('~<iframe[^>]* src="([^"]+)"~', $player, $m), djs_video_source($m[1] ?? "")["id"] ?? "", djs_video_play_address($m[1] ?? "")], [1, "3475300659370298", ""]);
 check("Facebook: der Player bleibt im Inhalt", djs_video_gone_filter($player), $player);
+
+/* ---------- Kurztext des Anbieters ---------- */
+
+foreach ([
+    "Tageszahl" => ["Es begann im Juli. Drei Wochen später, am 6. August 1945, fiel die Bombe. Danach war nichts wie vorher.", 80, "Es begann im Juli. Drei Wochen später, am 6. August 1945, fiel die Bombe."],
+    "Datum am Anfang" => ["3. Dezember 1984: In Bhopal tritt Gas aus. Tausende sterben.", 45, "3. Dezember 1984: In Bhopal tritt Gas aus."],
+    "Anfangsbuchstabe und Titel" => ["Prof. Deborah E. Lipstadt klagt, z. B. Vor Gericht. Ende.", 260, "Prof. Deborah E. Lipstadt klagt, z. B. Vor Gericht. Ende."],
+    "Jahreszahl beendet einen Satz" => ["Das war 1984. Danach kam nichts mehr.", 20, "Das war 1984."],
+    "zu langer Satz mit Abkuerzung" => ["Der begnadete Pianist Dr. Don Shirley geht auf eine lange Reise durch den Süden", 45, "Der begnadete Pianist Dr. Don Shirley geht …"],
+    "zu langer Satz ohne" => ["Der begnadete Pianist Don Shirley geht auf eine lange Reise durch den Süden", 45, ""],
+    "Liste aus Adressen" => ["DIE ANSTALT:\n- https://a.example/1\n- https://a.example/2\n- https://a.example/3", 260, ""],
+    "Gedankenstrich bleibt" => ["Arbeit - von Leiharbeit bis Werkvertrag.", 260, "Arbeit - von Leiharbeit bis Werkvertrag."],
+] as $name => [$text, $max, $want]) {
+    check("Kurztext: $name", djs_video_teaser($text, $max), $want);
+}
+
+/* ---------- Ein Player, ein Rahmen ---------- */
+
+foreach ([
+    "ZDF" => zdf_media_html("a-100"), "3sat" => zdf_media_html("a-100", "", 0, "3sat"), "ARTE" => arte_media_html(["lang" => "de", "id" => "120441-000-A"]),
+    "ARD" => ard_media_html($ard), "Facebook" => facebook_media_html("3475300659370298"),
+] as $name => $player) {
+    check("Rahmen: $name ohne leere Bildunterschrift", [substr_count($player, "<figure"), str_contains($player, "figcaption")], [1, false]);
+    $aussen  = '<figure class="wp-block-embed alignwide is-type-video"><div class="wp-block-embed__wrapper">' . "\n";
+    $innen   = "\n</div><figcaption class=\"wp-element-caption\">Text</figcaption></figure>";
+    $einfach = djs_player_in_block($aussen . $player . $innen, ["blockName" => "core/embed"]);
+    preg_match('~^<figure class="([^"]*)"~', $einfach, $m);
+    preg_match('~^<figure class="([^"]*)"~', $player, $n);
+    check("Rahmen: $name im Einbettungsblock steht nicht in einem zweiten", [substr_count($einfach, "<figure"), substr_count($einfach, "</figure>"), substr_count($einfach, "wp-block-embed__wrapper"), substr_count($einfach, "<div"), substr_count($einfach, "</div>"), substr_count($einfach, "<iframe")], [1, 1, 1, 1, 1, 1]);
+    check("Rahmen: $name behaelt Ausrichtung und Bildunterschrift, bekommt Anbieter und Seitenverhaeltnis", [array_diff(explode(" ", $n[1] . " alignwide"), explode(" ", $m[1])), count(array_unique(explode(" ", $m[1]))) === count(explode(" ", $m[1])), str_ends_with($einfach, 'Text</figcaption></figure>')], [[], true, true]);
+    check("Rahmen: $name, Einbettung alter Art", djs_player_in_block($aussen . $player . $innen, ["blockName" => "core-embed/" . strtolower($name)]), $einfach);
+    check("Rahmen: $name in einem anderen Block bleibt, wie er ist", djs_player_in_block($player, ["blockName" => "core/shortcode"]), $player);
+}
+$fremd = '<figure class="wp-block-embed"><div class="wp-block-embed__wrapper"><iframe src="https://www.youtube.com/embed/AbCdEfGhIjK"></iframe></div></figure>';
+check("Rahmen: ein Block mit fremdem Player bleibt, wie er ist", djs_player_in_block($fremd, ["blockName" => "core/embed"]), $fremd);
 
 // Update: Angaben, die ein Video von Facebook noch nicht kennen, kommen wieder an die Reihe
 $OPTION = ["djs_video_facts_version" => 2];

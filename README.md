@@ -6,7 +6,7 @@
 ## Developing
 
 -   **Contributors:** DSchuppelius
--   **Version:** 1.31.0
+-   **Version:** 1.32.0
 -   **Requires at least:** 5.3
 -   **Tested up to:** 6.0
 -   **Requires PHP:** 5.6
@@ -52,6 +52,10 @@ Facebook does not allow automatic queries. The server therefore never asks it an
 as available, and its running time is what `minutes` says. Short addresses (`fb.watch`, `facebook.com/share/`) do
 not contain the number of the video; open them and take the address of the page. Posts and photos of Facebook are
 left to Jetpack.
+
+Some pages do not allow their videos to be embedded; the player then only says so. `locked="1"` replaces it with a
+notice and a link to Facebook, for which visitors do not have to agree to external content. Tools > Check videos >
+"At Facebook" lists all videos there and has fields for both, so nobody needs to write the shortcode.
 
 The check also reads the running time, the channel or series, the day of publication and - except for
 YouTube - the day until which the video is available. A video past that day counts as gone, even if

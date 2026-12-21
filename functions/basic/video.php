@@ -23,7 +23,8 @@ defined('ABSPATH') or die('Hm, Are you ok?');
 //   ARD      https://www.ardmediathek.de/embed/<Kennung>  - 404 heisst: gibt es nicht mehr,
 //            423: die ARD sperrt die Einbettung dieser Sendung ("locked" - Verweis statt Player)
 //   YouTube  oEmbed-Abfrage 401/403/404 UND kein Vorschaubild mehr
-// Facebook untersagt automatische Abfragen (robots.txt): Dort fragt dieser Server nie, das Video gilt als vorhanden.
+// Facebook untersagt automatische Abfragen (robots.txt): Dort fragt dieser Server nie, das Video gilt als vorhanden. Ob es
+// sich einbetten laesst, steht im Kurzbefehl ([facebook locked="1"], am iframe data-djs-locked).
 // Jede andere Antwort (auch ein Netzfehler) gilt als "vorhanden" - lieber ein leerer Player als ein
 // laufendes Video, das faelschlich als geloescht gilt.
 //
@@ -324,7 +325,8 @@ function djs_video_gone_filter($content) {
         $seen++;
         $video += ["link" => djs_video_link($video["provider"], $video["id"])];
         $over   = (djs_video_part_of($known, $video)["state"] ?? "") === "gone";
-        $state  = $over ? "gone" : djs_video_state($video["provider"], $video["id"]);
+        $locked = (bool) preg_match('~\sdata-djs-locked\b~i', $match[0]);
+        $state  = $over ? "gone" : ($locked ? "locked" : djs_video_state($video["provider"], $video["id"]));
         if ($state === "gone" || $state === "locked") {
             $issues[] = ["state" => $state, "name" => $video["name"], "id" => $video["id"]];
             return $state === "gone" ? djs_video_gone_html($video, $src[2]) : djs_video_locked_html($video, $src[2]);

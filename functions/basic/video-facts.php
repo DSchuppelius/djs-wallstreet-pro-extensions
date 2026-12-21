@@ -18,7 +18,8 @@ defined('ABSPATH') or die('Hm, Are you ok?');
 //   YouTube  Seite des Videos, Angaben des Players (videoDetails)
 //   ARTE     Angaben des Players (api.arte.tv)
 //   ARD      Angaben der Mediathek (api.ardmediathek.de)
-//   Facebook nichts, automatische Abfragen sind dort untersagt: Die Laufzeit steht im Kurzbefehl, [facebook minutes="48"]
+//   Facebook nichts, automatische Abfragen sind dort untersagt: Die Laufzeit steht im Kurzbefehl, [facebook minutes="48"],
+//            ebenso, dass das Einbetten gesperrt ist (locked="1")
 //
 // Abgefragt wird nie beim Aufruf einer Seite, sondern im Hintergrund (djs_video_check_cron), beim
 // Durchlauf in der Verwaltung und nach dem Speichern. Das Ergebnis steht am Beitrag:
@@ -121,17 +122,18 @@ function djs_video_other($url) {
  *
  * Je Video: provider, name, id, link (Seite beim Anbieter), at und length (Stelle der ganzen Einbettung im Text),
  * caption (ihre Bildunterschrift). Anbieter, die hier nicht geprueft werden, haben provider und id "". Bei Facebook dazu
- * seconds: die Laufzeit aus dem Kurzbefehl, 0 ohne Angabe.
+ * aus dem Kurzbefehl seconds (Laufzeit, 0 ohne Angabe) und locked (Facebook laesst das Video nicht einbetten).
  */
 function djs_video_find($content) {
     $content = (string) $content;
     $found   = [];
-    $add     = static function (array $match, $url, $caption = "", $minutes = 0) use (&$found) {
+    $add     = static function (array $match, $url, $caption = "", $minutes = 0, $locked = false) use (&$found) {
         $video = djs_video_address($url) ?? djs_video_other($url);
         if ($video !== null) {
             $video += ["link" => djs_video_link($video["provider"], $video["id"])];
             if ($video["provider"] === "facebook") {
                 $video["seconds"] = min(DAY_IN_SECONDS, max(0, (int) $minutes) * MINUTE_IN_SECONDS);
+                $video["locked"]  = wp_validate_boolean($locked);
             }
             $found[] = $video + ["at" => $match[1], "length" => strlen($match[0]), "caption" => trim((string) $caption)];
         }
@@ -167,7 +169,7 @@ function djs_video_find($content) {
                     default       => "",
                 };
             }
-            $add($m[0], ltrim($value, "="), $text, $atts["minutes"] ?? 0);
+            $add($m[0], ltrim($value, "="), $text, $atts["minutes"] ?? 0, $atts["locked"] ?? false);
         }
     }
     preg_match_all('~<iframe\b[^>]*?\s(?:data-)?src\s*=\s*(["\'])(.*?)\1[^>]*>.*?</iframe>~is', $content, $frames, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
@@ -195,10 +197,10 @@ function djs_video_find($content) {
 
 /**
  * Ersetzt ein Video im Inhalt durch ein anderes; die Bildunterschrift bleibt. $url: Adresse des neuen Videos
- * bei einem bekannten Anbieter. $minutes: seine Laufzeit, wenn der Anbieter sie nicht verraet (Facebook). Liefert den
- * neuen Inhalt - oder null, wenn das alte Video nicht darin steht oder die Adresse keins ist.
+ * bei einem bekannten Anbieter. Was Facebook nicht verraet: $minutes, seine Laufzeit, und $locked, ob das Einbetten gesperrt
+ * ist. Liefert den neuen Inhalt - oder null, wenn das alte Video nicht darin steht oder die Adresse keins ist.
  */
-function djs_video_replace($content, $provider, $id, $url, $minutes = 0) {
+function djs_video_replace($content, $provider, $id, $url, $minutes = 0, $locked = false) {
     $new   = djs_video_address($url);
     $hits  = array_filter(djs_video_find($content), static fn(array $video): bool => $video["provider"] === $provider && $video["id"] === $id);
     if ($new === null || !$hits || $provider === "") {
@@ -220,8 +222,8 @@ function djs_video_replace($content, $provider, $id, $url, $minutes = 0) {
                     . ($caption !== "" ? '<figcaption class="wp-element-caption">' . $caption . "</figcaption>" : "") . "</figure>\n<!-- /wp:embed -->"
                 : "\n" . $link . "\n" . ($caption !== "" ? "\n" . $caption . "\n" : "");
         } else {
-            $length = $new["provider"] === "facebook" && (int) $minutes > 0 ? ' minutes="' . (int) $minutes . '"' : "";
-            $code   = "[" . $new["provider"] . ' url="' . $link . '"' . $length . "]" . ($caption !== "" ? $caption . "[/" . $new["provider"] . "]" : "");
+            $told   = $new["provider"] !== "facebook" ? "" : ((int) $minutes > 0 ? ' minutes="' . (int) $minutes . '"' : "") . ($locked ? ' locked="1"' : "");
+            $code   = "[" . $new["provider"] . ' url="' . $link . '"' . $told . "]" . ($caption !== "" ? $caption . "[/" . $new["provider"] . "]" : "");
             $markup = $blocks && !$inside ? "<!-- wp:shortcode -->\n" . $code . "\n<!-- /wp:shortcode -->" : $code;
         }
         $content = substr_replace($content, $markup, $video["at"], $video["length"]);
@@ -246,18 +248,29 @@ function djs_video_day($value) {
     return $time === false ? "" : (strlen($value) <= 10 ? gmdate("Y-m-d", $time) : (string) wp_date("Y-m-d", $time));
 }
 
+// Ein Satz endet nicht nach einer Tageszahl ("am 6. August"), einem Anfangsbuchstaben ("Deborah E. Lipstadt", "z. B.")
+// oder einer Abkuerzung vor einem Namen
+const DJS_VIDEO_SENTENCE_END = '~(?<=[.!?])(?<!\b\d\.|\b\d\d\.|\b\p{L}\.|\b(?i:Dr|Nr|St|vs|ca|Mr)\.|\b(?i:bzw|Mrs|ehem|Prof)\.)\s+(?=[\p{Lu}\p{N}"„»])~u';
+
 /** Text ohne Auszeichnung, Adressen, Schlagworte und Aufzaehlungszeichen; ganze Saetze bis $max Zeichen. */
 function djs_video_teaser($text, $max = 260) {
     $text = html_entity_decode(wp_strip_all_tags((string) $text), ENT_QUOTES | ENT_HTML5, "UTF-8");
-    $text = preg_replace(['~https?://\S+|\S+@\S+|#[\p{L}\p{N}_]+|[\x{25A0}-\x{27BF}\x{1F000}-\x{1FAFF}]~u', '~\s+~u'], ["", " "], $text);
+    // Von einer Liste aus Adressen bleiben nur ihre Striche uebrig
+    $text = preg_replace(['~https?://\S+|\S+@\S+|#[\p{L}\p{N}_]+|[\x{25A0}-\x{27BF}\x{1F000}-\x{1FAFF}]~u', '~\s+~u', '~(?: [-–|•*]){2,}(?= |$)~u'], ["", " ", ""], $text);
     $out  = "";
-    foreach (preg_split('~(?<=[.!?])\s+(?=[\p{Lu}\p{N}"„»])~u', trim((string) $text)) ?: [] as $sentence) {
+    foreach (preg_split(DJS_VIDEO_SENTENCE_END, trim((string) $text)) ?: [] as $sentence) {
         if (mb_strlen($out . " " . $sentence) > $max) {
+            // Schon der erste Satz ist zu lang, aber einer (mit Abkuerzung oder Datum darin): am Wort gekuerzt
+            if ($out === "" && preg_match('~[.!?]\s~u', mb_substr($sentence, 0, $max))) {
+                $cut = mb_substr($sentence, 0, $max - 2);
+                $out = rtrim(mb_substr($cut, 0, (int) mb_strrpos($cut, " ")), " ,;:–-(") . " …";
+            }
             break;
         }
         $out = trim($out . " " . $sentence);
     }
-    return $out;
+    // Eine Ueberschrift, zu der nichts mehr folgt, ist kein Kurztext
+    return mb_strlen($out) < 40 && str_ends_with($out, ":") ? "" : $out;
 }
 
 /** Alle Objekte der strukturierten Daten (JSON-LD) einer Seite, nach ihrem Typ: [typ => Objekt]. */
@@ -533,12 +546,15 @@ function djs_video_check_post($post_id, $fresh = true) {
         if (array_filter($parts, $same)) {
             continue;
         }
-        // Was der Kurzbefehl selbst nennt (Laufzeit bei Facebook)
+        // Was der Kurzbefehl selbst nennt: bei Facebook die Laufzeit und ob das Einbetten gesperrt ist
         $facts = $base + array_intersect_key($video, ["seconds" => 1]) + ($video["provider"] === "" ? ["state" => "unknown"] : djs_video_facts($video["provider"], $video["id"], $fresh));
         $facts = djs_video_merge_facts($facts, array_values(array_filter($known, $same))[0] ?? []);
         $open  = $facts["state"] === "unknown" || (!empty($facts["thin"]) && $facts["state"] === "ok");
         $retry = $retry || ($open && $video["provider"] !== "" && empty($facts["seconds"]));
         unset($facts["thin"]);
+        if (!empty($video["locked"]) && $facts["state"] === "ok") {
+            $facts["state"] = "locked";
+        }
         if (in_array($facts["state"], ["gone", "locked"], true)) {
             $issues[] = ["state" => $facts["state"], "name" => $video["name"], "id" => $video["id"]];
         } elseif ($preview === "" && $video["provider"] !== "" && function_exists("djs_video_preview_url")) {
@@ -556,11 +572,11 @@ add_action("djs_video_check_post", "djs_video_check_post");
 
 /**
  * Woran sich die Videos eines Beitrags erkennen lassen, jedes einmal: im Inhalt (djs_video_find) und in den Angaben am
- * Beitrag (djs_video_parts) dieselben. Bei Facebook mit der eingetragenen Laufzeit - aendert sie sich, aendern sich die Angaben.
+ * Beitrag (djs_video_parts) dieselben. Bei Facebook mit dem, was im Kurzbefehl steht - aendert es sich, aendern sich die Angaben.
  */
 function djs_video_keys(array $videos) {
     return array_values(array_unique(array_map(static fn(array $video): string => $video["provider"] . ":" . $video["id"] . " " . $video["link"]
-        . ($video["provider"] === "facebook" ? " " . (int) ($video["seconds"] ?? 0) : ""), $videos)));
+        . ($video["provider"] === "facebook" ? " " . (int) ($video["seconds"] ?? 0) . (!empty($video["locked"]) || ($video["state"] ?? "") === "locked" ? " locked" : "") : ""), $videos)));
 }
 
 // Nach dem Speichern: Stehen andere Videos im Beitrag, holt der Hintergrund gleich danach die neuen Angaben. Die alten

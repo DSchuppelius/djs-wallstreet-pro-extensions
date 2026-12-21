@@ -124,6 +124,42 @@ function paypal_donation_shortcode($atts, $content = null) {
 add_shortcode("paypal_donation", "paypal_donation_shortcode");
 
 /**
+ * Ein Player im Rahmen eines Einbettungsblocks. $name: Anbieter in den Klassen, $class: Klasse des iframes,
+ * $attributes: seine weiteren Angaben (mit Leerzeichen davor), $kind: eigene Klassen statt der eines Videos.
+ */
+function djs_player_figure($name, $class, $src, $caption = "", $attributes = "", $kind = "") {
+    $kind    = $kind !== "" ? $kind : "is-type-video is-provider-" . $name . " wp-block-embed-" . $name;
+    $caption = trim((string) $caption);
+    return '<figure class="wp-block-embed ' . $kind . ' wp-embed-aspect-16-9 wp-has-aspect-ratio">
+                <div class="wp-block-embed__wrapper">
+                    <span class="embed-' . $name . '" style="text-align:center; display: block;">
+                        <iframe loading="lazy" class="' . $class . '" width="600" height="338" src="' . esc_url($src) . '"' . $attributes . ' allowfullscreen="true" style="border:0;" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"></iframe>
+                    </span>
+                </div>' . ($caption !== "" ? "
+                <figcaption>" . $caption . "</figcaption>" : "") . "
+            </figure>";
+}
+
+/**
+ * Im Einbettungsblock steht der Player an der Stelle der Adresse, mit eigenem Rahmen laege also eine figure in der anderen
+ * (doppelter Abstand). Der Block behaelt seinen Rahmen und seine Bildunterschrift und bekommt die Klassen des Players dazu:
+ * Anbieter und Seitenverhaeltnis.
+ */
+function djs_player_in_block($html, $block) {
+    $name = is_array($block) ? (string) ($block["blockName"] ?? "") : "";
+    if (!is_string($html) || ($name !== "core/embed" && !str_starts_with($name, "core-embed/"))) {
+        return $html;
+    }
+    $inner = '<figure class="(?<inner>wp-block-embed [^"]*)">\s*<div class="wp-block-embed__wrapper">(?<player>\s*<span class="embed-(?:(?!</?figure\b).)*)</div>\s*</figure>';
+    return preg_replace_callback(
+        '~(?<open><figure\b[^>]*?\sclass=")(?<outer>[^"]*)(?<between>"[^>]*>\s*<div class="wp-block-embed__wrapper">\s*)' . $inner . '~s',
+        static fn(array $m): string => $m["open"] . implode(" ", array_unique(preg_split('~\s+~', trim($m["outer"] . " " . $m["inner"])))) . $m["between"] . trim($m["player"]),
+        $html
+    ) ?? $html;
+}
+add_filter("render_block", "djs_player_in_block", 10, 2);
+
+/**
  * ZDF-Video: Kennung aus einer Adresse der Mediathek - alt (.../sendung-100.html) wie neu
  * (https://www.zdf.de/video/<rubrik>/<reihe>/<folge-100>, auch mit ?parametern) -, aus der Adresse
  * des Players oder die Kennung allein.
@@ -158,14 +194,7 @@ function zdf_media_html($id, $caption = "", $start = 0, $site = "zdf") {
     $base = $site === "3sat" ? "https://ngp.3sat.de/miniplayer/embed/3sat/" : "https://ngp.zdf.de/miniplayer/embed/";
     $name = $site === "3sat" ? "dreisat" : "zdf";
     $src  = $base . "?mediaID=" . $id . ($start > 0 ? "&startTime=" . (int) $start : "");
-    return '<figure class="wp-block-embed is-type-video is-provider-' . $name . ' wp-block-embed-' . $name . ' wp-embed-aspect-16-9 wp-has-aspect-ratio">
-                <div class="wp-block-embed__wrapper">
-                    <span class="embed-' . $name . '" style="text-align:center; display: block;">
-                        <iframe loading="lazy" class="zdf-player" width="600" height="338" src="' . esc_url($src) . '" allowfullscreen="true" style="border:0;" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"></iframe>
-                    </span>
-                </div>
-                <figcaption>' . $caption . '</figcaption>
-            </figure>';
+    return djs_player_figure($name, "zdf-player", $src, $caption);
 }
 
 // [zdf url="https://www.zdf.de/video/.../folge-100"]Bildunterschrift[/zdf], [zdf media_id="folge-100"]
@@ -226,14 +255,7 @@ function arte_media_parse($value, $lang = "de") {
 
 function arte_media_html(array $video, $caption = "") {
     $src = "https://www.arte.tv/embeds/" . $video["lang"] . "/" . $video["id"] . "?autoplay=false";
-    return '<figure class="wp-block-embed is-type-video is-provider-arte wp-block-embed-arte wp-embed-aspect-16-9 wp-has-aspect-ratio">
-                <div class="wp-block-embed__wrapper">
-                    <span class="embed-arte" style="text-align:center; display: block;">
-                        <iframe loading="lazy" class="arte-player" width="600" height="338" src="' . esc_url($src) . '" allowfullscreen="true" style="border:0;" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"></iframe>
-                    </span>
-                </div>
-                <figcaption>' . $caption . '</figcaption>
-            </figure>';
+    return djs_player_figure("arte", "arte-player", $src, $caption);
 }
 
 // [arte url="https://www.arte.tv/de/videos/120441-000-A/das-sklaverei-netzwerk/"]Bildunterschrift[/arte]
@@ -276,14 +298,7 @@ function ard_media_parse($value) {
 
 function ard_media_html($id, $caption = "") {
     $src = "https://www.ardmediathek.de/embed/" . $id;
-    return '<figure class="wp-block-embed is-type-video is-provider-ard wp-block-embed-ard wp-embed-aspect-16-9 wp-has-aspect-ratio">
-                <div class="wp-block-embed__wrapper">
-                    <span class="embed-ard" style="text-align:center; display: block;">
-                        <iframe loading="lazy" class="ard-player" width="600" height="338" src="' . esc_url($src) . '" allowfullscreen="true" style="border:0;" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"></iframe>
-                    </span>
-                </div>
-                <figcaption>' . $caption . '</figcaption>
-            </figure>';
+    return djs_player_figure("ard", "ard-player", $src, $caption);
 }
 
 // [ard url="https://www.ardmediathek.de/video/.../<Kennung>"]Bildunterschrift[/ard] oder [ard media_id="<Kennung>"]
@@ -336,35 +351,32 @@ function facebook_media_parse($value) {
     return preg_match('~^/(?:[^/]+/videos/(?:[^/]+/)?|reel/)(\d{6,25})/?$~i', $m[1], $m) ? $m[1] : null;
 }
 
-// Der Player von Facebook ohne dessen Skript (SDK): Er nimmt die Breite, die er bekommt
-function facebook_media_html($id, $caption = "") {
+// Der Player von Facebook ohne dessen Skript (SDK): Er nimmt die Breite, die er bekommt. $locked: Die Seite, der das Video
+// gehoert, hat das Einbetten gesperrt - an seine Stelle tritt ein Verweis (functions/basic/video.php)
+function facebook_media_html($id, $caption = "", $locked = false) {
     $src = "https://www.facebook.com/plugins/video.php?show_text=false&href=" . rawurlencode("https://www.facebook.com/watch/?v=" . $id);
-    return '<figure class="wp-block-embed is-type-video is-provider-facebook wp-block-embed-facebook wp-embed-aspect-16-9 wp-has-aspect-ratio">
-                <div class="wp-block-embed__wrapper">
-                    <span class="embed-facebook" style="text-align:center; display: block;">
-                        <iframe loading="lazy" class="facebook-player" width="600" height="338" src="' . esc_url($src) . '" allow="encrypted-media; fullscreen; picture-in-picture" allowfullscreen="true" style="border:0;" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"></iframe>
-                    </span>
-                </div>
-                <figcaption>' . $caption . '</figcaption>
-            </figure>';
+    $more = ' allow="encrypted-media; fullscreen; picture-in-picture"' . ($locked ? ' data-djs-locked="1"' : "");
+    return djs_player_figure("facebook", "facebook-player", $src, $caption, $more);
 }
 
 // [facebook url="https://www.facebook.com/<Seite>/videos/<Nummer>/" minutes="48"]Bildunterschrift[/facebook] oder
 // [facebook media_id="<Nummer>"]. minutes: Laufzeit, die Facebook niemandem verraet (video-facts.php); auf der Seite steht
-// sie nicht. Beitraege und Fotos von Facebook zeigt weiter Jetpack, wenn es sie anbietet.
+// sie nicht. locked="1": Facebook zeigt das Video nicht auf anderen Websites, statt des Players steht dort ein Link.
+// Beitraege und Fotos von Facebook zeigt weiter Jetpack, wenn es sie anbietet.
 function facebook_media($atts, $content = null) {
     $given = (array) $atts;
     $atts  = shortcode_atts([
         "media_id" => "",
         "url"      => "",
         "minutes"  => "",
+        "locked"   => "",
     ], $atts);
 
     $id = facebook_media_parse($atts["url"] !== "" ? $atts["url"] : $atts["media_id"]);
     if ($id === null) {
         return function_exists("jetpack_facebook_shortcode_handler") ? (string) jetpack_facebook_shortcode_handler($given) : "<div>no content</div>";
     }
-    return facebook_media_html($id, do_shortcode((string) $content));
+    return facebook_media_html($id, do_shortcode((string) $content), wp_validate_boolean($atts["locked"]));
 }
 
 function facebook_media_embed_handler($matches, $attr, $url, $rawattr) {
@@ -388,15 +400,6 @@ function iframe_media($atts, $content = null) {
     if ($src === "") {
         return "<div>no content</div>";
     }
-
-    return
-            '<figure class="wp-block-embed is-type-page is-provider-unknown wp-block-embed-page wp-embed-aspect-16-9 wp-has-aspect-ratio">
-                <div class="wp-block-embed__wrapper">
-                    <span class="embed-iframe" style="text-align:center; display: block;">
-                        <iframe loading="lazy" class="iframe" width="600" height="338" src="' . $src . '" allowfullscreen="true" style="border:0;" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"></iframe>
-                    </span>
-                </div>
-                <figcaption>'. do_shortcode($content) .'</figcaption>
-            </figure>';
+    return djs_player_figure("iframe", "iframe", $src, do_shortcode((string) $content), "", "is-type-page is-provider-unknown wp-block-embed-page");
 }
 add_shortcode("iframe", "iframe_media");
