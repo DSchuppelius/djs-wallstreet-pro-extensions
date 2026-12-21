@@ -1504,3 +1504,11 @@ msgstr "Neue Adressen einsetzen"
 #, php-format
 msgid "Search at %s"
 msgstr "Bei %s suchen"
+
+#. translators: %s: number of posts
+#: functions/basic/video-admin.php:299
+#, php-format
+msgid "%s post is waiting for its check. The background goes on every few minutes until it is done."
+msgid_plural "%s posts are waiting for their check. The background goes on every few minutes until all are done."
+msgstr[0] "%s Beitrag wartet noch auf seine Prüfung. Der Hintergrund macht alle paar Minuten weiter, bis er geprüft ist."
+msgstr[1] "%s Beiträge warten noch auf ihre Prüfung. Der Hintergrund macht alle paar Minuten weiter, bis alle geprüft sind."

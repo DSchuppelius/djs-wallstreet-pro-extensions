@@ -292,6 +292,13 @@ function djs_video_admin_page() {
     echo "<p>" . esc_html__("Videos at ZDF, 3sat, ARTE, ARD and YouTube are checked in the background, each about every two weeks. Visitors see a notice instead of the player if a video no longer exists. Found the video elsewhere? Paste its address and save: it takes the place of the old one, and the previous state stays available as a revision.", DJS_EXTENSIONS_PLUGIN) . "</p>";
     echo '<p><a class="button" href="' . esc_url(wp_nonce_url(djs_video_admin_url(["djs_scan" => 0]), "djs_video_scan")) . '">' . esc_html__("Check all posts with videos now", DJS_EXTENSIONS_PLUGIN) . "</a></p>";
 
+    $due = count(djs_video_due_ids(PHP_INT_MAX));
+    if ($due) {
+        djs_video_catch_up();
+        /* translators: %s: number of posts */
+        echo "<p>" . esc_html(sprintf(_n("%s post is waiting for its check. The background goes on every few minutes until it is done.", "%s posts are waiting for their check. The background goes on every few minutes until all are done.", $due, DJS_EXTENSIONS_PLUGIN), number_format_i18n($due))) . "</p>";
+    }
+
     $page  = max(1, absint($_GET["list"] ?? 1));
     $query = new WP_Query([
         "post_type" => djs_video_post_types(),
