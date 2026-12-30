@@ -279,7 +279,7 @@ function djs_video_json_ld($html) {
     preg_match_all('~<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>~is', (string) $html, $m);
     foreach ($m[1] as $json) {
         $data = json_decode(trim($json), true);
-        foreach (is_array($data) ? (isset($data["@graph"]) ? (array) $data["@graph"] : (array_is_list($data) ? $data : [$data])) : [] as $item) {
+        foreach (is_array($data) ? (isset($data["@graph"]) ? (array) $data["@graph"] : (array_values($data) === $data ? $data : [$data])) : [] as $item) {
             if (is_array($item) && is_string($item["@type"] ?? null)) {
                 $out[$item["@type"]] ??= $item;
             }
