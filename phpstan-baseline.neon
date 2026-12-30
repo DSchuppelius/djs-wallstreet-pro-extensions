@@ -1,0 +1,31 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Parameter \#2 \$callback of function array_filter expects \(callable\(string\)\: bool\)\|null, ''strlen'' given\.$#'
+			identifier: argument.type
+			count: 1
+			path: functions/basic/stats-public.php
+
+		-
+			message: '#^Function array_is_list not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: functions/basic/video-facts.php
+
+		-
+			message: '#^Offset ''text'' on array\{0\: non\-falsy\-string, open\: non\-falsy\-string, 1\: non\-falsy\-string, tag\: non\-empty\-string, 2\: non\-empty\-string, text\: ''''\|non\-falsy\-string, 3\: ''''\|non\-falsy\-string, link\: ''''\|non\-falsy\-string, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: functions/basic/video.php
+
+		-
+			message: '#^Found usage of constant WP_ADMIN\. Use is_admin\(\) instead\.$#'
+			identifier: phpstanWP.wpConstant.fetch
+			count: 1
+			path: functions/scripts.php
+
+		-
+			message: '#^Parameter \#2 \$callback of function array_filter expects \(callable\(string\)\: bool\)\|null, ''strlen'' given\.$#'
+			identifier: argument.type
+			count: 1
+			path: includes/shortcodes_div.php
