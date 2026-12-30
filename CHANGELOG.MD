@@ -1,5 +1,13 @@
 ### Versionhistory
 
+#### Version 1.32.2:
+    1. Fixed: with PHP 8.0 and WordPress before 6.5, reading the data of a video from the page of its
+       broadcaster ended in a fatal error. array_is_list() only exists from PHP 8.1 on, WordPress
+       supplies it from 6.5 on
+    2. .htaccess: composer.json, composer.lock and the files of PHPStan are not delivered by Apache (404)
+    3. Tests: GitHub runs them with PHP 8.0 and 8.4 on every push to main and every pull request, together
+       with a static analysis (.github/workflows/ci.yml, composer stan)
+
 #### Version 1.32.1:
     1. .htaccess: Git data, tests and command line scripts are no longer delivered by Apache (404).
        Before, .git/config could be read where the plugin is a Git working copy, and the tests
